@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The OpenVuture mark (the fox, no word), one colour, tinted where it is drawn. Generated from
+  assets/icons/openvuture-logo.svg by tools/icon/openvuture_drawable.py; regenerate, never edit by hand.
+  VectorPath is ignored: drawn once, on the Palvera settings page, never animated.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="VectorPath"
+    android:width="75.0dp"
+    android:height="49.5dp"
+    android:viewportWidth="150.0"
+    android:viewportHeight="99.0">
+    <group android:translateX="-32.0" android:translateY="-0.5">
+        <group android:translateX="-157.42708" android:translateY="-59.380667">
+            <group android:scaleX="0.04192106" android:scaleY="0.04192106" android:translateX="362.75615" android:translateY="84.529729">
+                <group android:translateX="-4341.8498" android:translateY="-1416.2487">
+                    <group android:translateX="-36.049" android:translateY="610.417">
+                        <path android:fillColor="#FF000000" android:fillType="evenOdd" android:pathData="m 286.701,594.933 c 0,0 197.557,462.067 576.746,302.244 288.023,-121.398 391.463,-40.374 481.973,32.314 283.57,227.729 251.05,731.539 251.05,731.539 0,0 354.3,-455.01 687.77,-504.98 459.67,-68.87 650.37,190.05 677.16,378.47 42.12,296.31 -119.03,621.67 -119.03,621.67 0,0 -3.47,-786.82 -591.5,-570.29 -361.8,133.22 -524.68,480.6 -971.53,767 -378.326,242.49 -353.787,185.97 -353.787,185.97 0,0 306.017,-269.06 397.417,-412.45 99.77,-156.52 147.03,-241.18 146.94,-450.44 -0.07,-166.53 -387.08,62.05 -686.47,-21.76 C 502.848,1575.67 405.776,1354.18 354.9,1254.12 225.113,998.856 286.701,594.933 286.701,594.933 Z M 2787.1,234.583 c 0,0 76.14,552.764 36.55,616.699 -65.08,105.088 -302.52,239.128 -302.52,239.128 0,0 149.74,16.99 270.27,99.1 167.69,114.25 225.22,261.26 225.22,261.26 0,0 173.3,-272.58 315.52,-352.98 114.32,-64.63 177.48,-86.37 386.14,-128.19 46.27,-9.272 81.72,-50.91 81.72,-50.91 0,0 -256.84,7.097 -590.77,-195.499 C 3003.72,598.51 2787.1,234.583 2787.1,234.583 Z" />
+                    </group>
+                </group>
+            </group>
+        </group>
+    </group>
+</vector>

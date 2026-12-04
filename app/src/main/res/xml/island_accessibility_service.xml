@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The island's window, and nothing else.
+
+  An accessibility service is a heavy thing to ask for, so this one is declared as narrowly as the
+  platform allows and every line below is a promise about what it does not do:
+
+  - canRetrieveWindowContent is false. It cannot read what is on the screen.
+  - No accessibilityEventTypes are declared, so it is sent no events at all.
+  - It declares no capabilities: it cannot press anything, type anything or navigate anywhere.
+
+  What it is for is the one thing an app cannot do otherwise: a window above the status bar and the
+  lock screen. Measured on a Pixel 8 Pro - an accessibility overlay is window layer 311000, the
+  lock screen 171000 and an ordinary app overlay 111000.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/island_service_description"
+    android:summary="@string/island_service_summary" />

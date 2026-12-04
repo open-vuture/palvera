@@ -1,0 +1,743 @@
+package com.openvuture.palvera
+
+import android.content.Intent
+import android.content.res.Configuration
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.openvuture.palvera.BuildConfig
+import com.openvuture.palvera.data.GestureBinding
+import com.openvuture.palvera.data.Hand
+import com.openvuture.palvera.data.MenuFunction
+import com.openvuture.palvera.data.WallpaperOrientation
+import com.openvuture.palvera.data.WallpaperTarget
+import com.openvuture.palvera.launcher.SearchResult
+import com.openvuture.palvera.launcher.live.TurnAngle
+import com.openvuture.palvera.ui.DepthState
+import com.openvuture.palvera.ui.Overlay
+import com.openvuture.palvera.ui.AppOverlays
+import com.openvuture.palvera.ui.PalveraActions
+import com.openvuture.palvera.ui.PalveraRoot
+import com.openvuture.palvera.ui.PalveraViewModel
+import com.openvuture.palvera.ui.WidgetActions
+import com.openvuture.palvera.ui.components.DepthBackground
+import com.openvuture.palvera.ui.components.LocalFeedback
+import com.openvuture.palvera.ui.components.LocalFrostSource
+import com.openvuture.palvera.ui.components.LocalIconLoader
+import com.openvuture.palvera.ui.components.LocalOverlayTurnAlpha
+import com.openvuture.palvera.ui.components.LocalWidgetViewHost
+import com.openvuture.palvera.ui.components.TurnBackdrop
+import com.openvuture.palvera.ui.components.WallpaperBlur
+import com.openvuture.palvera.ui.components.isWallpaperBlurAvailable
+import com.openvuture.palvera.ui.components.rememberFeedback
+import com.openvuture.palvera.ui.components.rememberHomeFrost
+import com.openvuture.palvera.ui.components.rememberIconLoader
+import com.openvuture.palvera.ui.components.rememberOverlayTurnAlpha
+import com.openvuture.palvera.ui.drawer.drawerColumnChoices
+import com.openvuture.palvera.ui.drawer.drawerPitchFor
+import com.openvuture.palvera.ui.drawer.AppDrawer
+import com.openvuture.palvera.ui.drawer.AppDrawerActions
+import com.openvuture.palvera.ui.drawer.AppDrawerContent
+import com.openvuture.palvera.ui.drawer.rememberAppDrawerState
+import com.openvuture.palvera.ui.home.HomeAction
+import com.openvuture.palvera.ui.home.HomeGesture
+import com.openvuture.palvera.ui.home.HomeGestureEvent
+import com.openvuture.palvera.ui.home.LocalSwipeFeedback
+import com.openvuture.palvera.ui.home.WidgetEditorOverlay
+import com.openvuture.palvera.ui.home.rememberHomeGestureHandler
+import com.openvuture.palvera.ui.home.rememberSwipeFeedbackState
+import com.openvuture.palvera.ui.menu.CornerMenuActions
+import com.openvuture.palvera.ui.menu.rememberCornerMenuState
+import com.openvuture.palvera.ui.menu.toImageVectorOrNull
+import com.openvuture.palvera.ui.search.SearchOverlay
+import com.openvuture.palvera.ui.settings.AboutSetup
+import com.openvuture.palvera.ui.settings.IconSetup
+import com.openvuture.palvera.ui.settings.IslandSetup
+import com.openvuture.palvera.ui.settings.LucideAccess
+import com.openvuture.palvera.ui.settings.SettingsContext
+import com.openvuture.palvera.ui.settings.SettingsScreen
+import com.openvuture.palvera.ui.settings.WallpaperActions
+import com.openvuture.palvera.ui.theme.Motion
+import com.openvuture.palvera.ui.theme.Palvera
+import com.openvuture.palvera.ui.theme.PalveraTheme
+import com.openvuture.palvera.ui.theme.iconColors
+import com.openvuture.palvera.ui.wallpaper.DeckActions
+import com.openvuture.palvera.ui.wallpaper.WallpaperDeck
+import com.openvuture.palvera.ui.wallpaper.WallpaperSortDialog
+import com.openvuture.palvera.ui.widgets.LocalInfoFeeds
+import com.openvuture.palvera.ui.widgets.LocalInfoWidgetActions
+import com.openvuture.palvera.ui.widgets.LocalWidgetAction
+import com.openvuture.palvera.ui.home.perform
+import com.openvuture.palvera.ui.onboarding.FirstStartLayer
+import com.openvuture.palvera.ui.onboarding.TourScene
+import com.openvuture.palvera.ui.widgets.LocalWidgetSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Draws edge to edge because a launcher owns the whole screen. */
+class HomeActivity : ComponentActivity() {
+
+    private val viewModel: PalveraViewModel by viewModels()
+
+    /** Home gesture arrives as a new intent (singleTask); it closes whatever is open. */
+    private val homeRequested = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    private val firstStartLaunchers = FirstStartLaunchers(this) { viewModel }
+
+    private val infoLaunchers = InfoWidgetLaunchers(this, { viewModel.info }, { viewModel.report(it) })
+
+    private val pickers = PickerLaunchers(this) { viewModel }
+
+    private val widgetBinding = WidgetBindingFlow(this) { viewModel }
+
+    private val orientationFollower = OrientationFollower(this) { viewModel }
+
+    private val externalScreens = ExternalScreens(this) { viewModel }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        pickers.saveState(outState)
+    }
+
+    /** The screen turned: the other orientation's wallpaper goes up. Declared in configChanges, so no restart. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        orientationFollower.onConfigurationChanged(newConfig)
+    }
+
+    /** Kills the process so the store migrates imported settings on the next open. */
+    private fun restartWithImportedSettings() {
+        startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        Runtime.getRuntime().exit(0)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (externalScreens.openIslandSettingsIfAsked(intent)) return
+        if (externalScreens.openSettingsFromAppList(intent)) return
+        homeRequested.tryEmit(Unit)
+    }
+
+    // A listening host keeps every provider alive, so it listens only while home is on screen.
+    override fun onStart() {
+        super.onStart()
+        viewModel.widgets.startWidgets()
+        // The grant is made on a system screen, so the answer only arrives on the way back.
+        viewModel.refreshMediaAccess()
+        // Also catches up a slideshow timer that ran out while the launcher was not running.
+        viewModel.wallpaper.onHomeVisible()
+        // Palvera's live wallpaper is turned on and off in the system's picker, so it is re-read here.
+        viewModel.wallpaper.refreshLiveActive()
+        firstStartLaunchers.onLauncherStarted()
+        viewModel.wallpaper.onOrientationChanged()
+        viewModel.depth.onHomeVisible()
+        viewModel.info.onHomeVisible()
+        viewModel.wallOwner.onHomeVisible()
+
+        // Island grants are made on system screens; the system binds the accessibility service itself.
+        viewModel.refreshIslandPermissions()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        viewModel.widgets.stopWidgets()
+        viewModel.info.onHomeHidden()
+        TurnAngle.forgetKeptUpright()
+    }
+
+    /** Window-scoped only; transient-by-swipe so a top swipe can still bring the bar back. */
+    private fun applyStatusBarVisibility(hidden: Boolean) {
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+
+        if (hidden) {
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.statusBars())
+        }
+    }
+
+    private fun hideKeyboard() {
+        WindowInsetsControllerCompat(window, window.decorView)
+            .hide(WindowInsetsCompat.Type.ime())
+    }
+
+    // The configure flow predates result APIs: only the system may open a provider's setup screen.
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        widgetBinding.onActivityResult(requestCode, resultCode)
+    }
+
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalMaterial3Api::class)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        pickers.restoreState(savedInstanceState)
+
+        // The island notification is tapped when the launcher is not running, so cold starts land here.
+        externalScreens.openIslandSettingsIfAsked(intent)
+
+        orientationFollower.start()
+
+        setContent {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val editing by viewModel.editing.collectAsStateWithLifecycle()
+            val depth by viewModel.depth.state.collectAsStateWithLifecycle()
+            val depthOnScreen by viewModel.depth.onScreen.collectAsStateWithLifecycle()
+            val transferRunning by viewModel.transfer.running.collectAsStateWithLifecycle()
+            val query by viewModel.query.collectAsStateWithLifecycle()
+            val results by viewModel.searchResults.collectAsStateWithLifecycle()
+            val message by viewModel.message.collectAsStateWithLifecycle()
+            val mediaAccess by viewModel.mediaAccess.collectAsStateWithLifecycle()
+            val islandServiceEnabled by viewModel.islandServiceEnabled.collectAsStateWithLifecycle()
+            val liveActive by viewModel.wallpaper.liveActive.collectAsStateWithLifecycle()
+            val sorting by viewModel.wallpaper.sorting.collectAsStateWithLifecycle()
+
+            // A window call, not layout: per-frame calls would fight the transient-swipe behaviour.
+            LaunchedEffect(state.settings.homeScreen.hideStatusBar) {
+                applyStatusBarVisibility(state.settings.homeScreen.hideStatusBar)
+            }
+
+            val uploadedFonts by viewModel.fonts.fonts.collectAsStateWithLifecycle()
+
+            PalveraTheme(
+                themeMode = state.settings.appearance.theme,
+                colorSource = state.settings.appearance.colorSource,
+                customAccent = state.settings.appearance.customAccent,
+                wallpaperStrength = state.settings.appearance.wallpaperStrength,
+                wallpaperBrightness = state.wallpaperBrightness,
+                wallpaperTones = state.wallpaperTones,
+                headingFont = state.settings.appearance.headingFont,
+                bodyFont = state.settings.appearance.bodyFont,
+                uploadedFonts = uploadedFonts,
+            ) {
+                val snackbarHost = remember { SnackbarHostState() }
+                val scope = rememberCoroutineScope()
+                val feedback = rememberFeedback { text ->
+                    scope.launch {
+                        // An offer to undo is not swept away by a passing message; it waits.
+                        val current = snackbarHost.currentSnackbarData
+                        if (current?.visuals?.actionLabel == null) current?.dismiss()
+                        snackbarHost.showSnackbar(text, duration = SnackbarDuration.Short)
+                    }
+                }
+
+                // Held by the view model so a relaunch (setting a wallpaper) keeps the undo offer.
+                val pendingUndo by viewModel.widgets.pendingUndo.collectAsStateWithLifecycle()
+                LaunchedEffect(pendingUndo) {
+                    val removed = pendingUndo ?: return@LaunchedEffect
+                    val answer = snackbarHost.showSnackbar(
+                        message = getString(R.string.home_widget_removed, getString(removed.labelRes)),
+                        actionLabel = getString(R.string.common_undo),
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (answer == SnackbarResult.ActionPerformed) viewModel.widgets.undoRemoval() else viewModel.widgets.settleUndo()
+                }
+
+                // Key the icon cache; derived in ui/theme so the contrast guard sees every colour.
+                val icons = Palvera.icons
+                val iconStyleChoice = state.settings.appearance.iconStyle
+                val iconColors = remember(icons, iconStyleChoice) { icons.iconColors(iconStyleChoice) }
+                // Composed icons keep their bitmap until a key changes, so customisations must be a key.
+                val appearanceKey = remember(state.settings.appearance, iconColors, state.customizations) {
+                    Triple(state.settings.appearance, iconColors, state.customizations)
+                }
+
+                // The icon picker previews packs with the same colours the grid renders with.
+                LaunchedEffect(iconColors, icons) {
+                    viewModel.icons.currentIconColors = iconColors
+                    viewModel.icons.currentIconPalette = icons
+                }
+                val iconLoader = rememberIconLoader(viewModel.icons, iconColors)
+
+                LaunchedEffect(message) {
+                    message?.let {
+                        feedback.confirm(it)
+                        viewModel.consumeMessage()
+                    }
+                }
+
+                val swipeGlow = rememberSwipeFeedbackState()
+                val homeFrost = rememberHomeFrost(
+                    entry = state.settings.wallpaper.onHome,
+                    depthBackground = (depth as? DepthState.Ready)?.background,
+                    load = viewModel.wallpaper::thumbnail,
+                )
+
+                val infoFeeds by viewModel.info.feeds.collectAsStateWithLifecycle()
+                val timer = state.settings.widgets.info.timer
+                val infoActions = remember(timer) {
+                    infoLaunchers.actions(
+                        timerRunning = { timer.endsAt?.let { it > System.currentTimeMillis() } == true },
+                        timerEnded = { timer.endsAt?.let { it <= System.currentTimeMillis() } == true },
+                    )
+                }
+
+                CompositionLocalProvider(
+                    LocalFeedback provides feedback,
+                    LocalIconLoader provides iconLoader,
+                    LocalWidgetViewHost provides viewModel.widgets.widgetViewHost,
+                    LocalWidgetSettings provides state.settings.widgets,
+                    LocalSwipeFeedback provides swipeGlow,
+                    LocalInfoFeeds provides infoFeeds,
+                    LocalInfoWidgetActions provides infoActions,
+                    LocalFrostSource provides homeFrost,
+                    LocalOverlayTurnAlpha provides rememberOverlayTurnAlpha(),
+                ) {
+                    val drawer = rememberAppDrawerState()
+
+                    // The platform blurs behind a window, so home, corner menu and settings share one blur.
+                    val cornerMenu = rememberCornerMenuState()
+                    val ownGlyph by viewModel.menuGlyph.glyph.collectAsStateWithLifecycle()
+                    LaunchedEffect(ownGlyph) { cornerMenu.ownGlyph = ownGlyph?.toImageVectorOrNull() }
+                    val lucideGlyph by viewModel.menuGlyph.lucideVector.collectAsStateWithLifecycle()
+                    LaunchedEffect(lucideGlyph) { cornerMenu.lucideGlyph = lucideGlyph }
+                    val blurForHome = state.settings.homeScreen.blurWallpaper
+                    // Not `remember`: setting a wallpaper relaunches the activity and stateNotNeeded drops saved state.
+                    val overlay by viewModel.overlay.collectAsStateWithLifecycle()
+                    // Settings and the widget editor stand on the blurred wallpaper.
+                    val settingsOpen = overlay is Overlay.Settings || overlay is Overlay.WidgetEditor
+                    val settingsIn = remember { Animatable(0f) }
+                    LaunchedEffect(settingsOpen) {
+                        if (settingsOpen) settingsIn.animateTo(1f, Motion.entering()) else settingsIn.snapTo(0f)
+                    }
+                    // With the depth effect drawing the wallpaper, nothing behind the window shows.
+                    val windowBlur = {
+                        maxOf(
+                            if (blurForHome) 1f else 0f,
+                            cornerMenu.progress,
+                            settingsIn.value,
+                        )
+                    }
+                    WallpaperBlur(
+                        enabled = depthOnScreen !is DepthState.Ready &&
+                            (blurForHome || cornerMenu.isVisible || settingsOpen),
+                        progress = windowBlur,
+                    )
+
+                    LaunchedEffect(Unit) {
+                        homeRequested.collect {
+                            cornerMenu.onHomePressed()
+                            drawer.close()
+                            viewModel.showOverlay(Overlay.None)
+                            viewModel.setEditing(false)
+                        }
+                    }
+
+                    // Hide the keyboard at window level, or it returns with the window after an app launch.
+                    LaunchedEffect(overlay) {
+                        if (overlay is Overlay.None && !drawer.isVisible) hideKeyboard()
+                    }
+                    val lifecycleOwner = LocalLifecycleOwner.current
+                    LaunchedEffect(Unit) {
+                        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                            if (viewModel.overlay.value is Overlay.None && !drawer.isVisible) {
+                                hideKeyboard()
+                            }
+                        }
+                    }
+
+                    // The drawer's search field stays focused behind the closed panel, so clear it on close.
+                    LaunchedEffect(drawer.isVisible) {
+                        if (!drawer.isVisible) {
+                            viewModel.clearQuery()
+                            hideKeyboard()
+                        }
+                    }
+
+                    // Back is disabled when nothing is open: swallowing it would make the launcher feel broken.
+                    BackHandler(enabled = drawer.isVisible || overlay != Overlay.None) {
+                        if (drawer.isVisible) drawer.close()
+                        if (overlay != Overlay.None) {
+                            viewModel.clearQuery()
+                            viewModel.showOverlay(Overlay.None)
+                        }
+                    }
+
+                    // The chosen pack's own name, which only the package manager knows.
+                    var iconPackLabel by remember { mutableStateOf<String?>(null) }
+                    LaunchedEffect(state.settings.appearance.iconPack) {
+                        val chosen = state.settings.appearance.iconPack
+                        iconPackLabel = if (chosen == null) {
+                            null
+                        } else {
+                            withContext(Dispatchers.Default) {
+                                viewModel.icons.iconPacks().firstOrNull { it.packageName == chosen }?.label
+                            }
+                        }
+                    }
+
+                    val homeAction: (HomeAction) -> Unit = { action ->
+                        when (action) {
+                            HomeAction.OpenSearch -> viewModel.showOverlay(Overlay.Search)
+                            HomeAction.OpenSettings -> viewModel.showOverlay(Overlay.Settings())
+                            HomeAction.ToggleEditing -> {
+                                feedback.tick()
+                                viewModel.setEditing(!editing)
+                            }
+                            is HomeAction.OpenApp -> viewModel.launchByKey(action.componentKey)
+                        }
+                    }
+                    val gestures = rememberHomeGestureHandler(
+                        settings = state.settings.gestures,
+                        drawer = drawer,
+                        glow = swipeGlow,
+                        onAction = homeAction,
+                    )
+                    // One stable lambda, so the static local does not redraw every widget per recomposition.
+                    val currentHomeAction by rememberUpdatedState(homeAction)
+                    val widgetAction = remember(drawer) { { binding: GestureBinding -> perform(binding, drawer, currentHomeAction) } }
+
+                    CompositionLocalProvider(LocalWidgetAction provides widgetAction) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        // Palvera draws the wallpaper itself so the subject lines up in front of the widgets.
+                        (depthOnScreen as? DepthState.Ready)?.let { ready ->
+                            DepthBackground(
+                                background = ready.background,
+                                blurAvailable = isWallpaperBlurAvailable(),
+                                progress = windowBlur,
+                            )
+                        }
+                        // Drawn here, not by the engine, whose frames flickered under the window's blur.
+                        TurnBackdrop(
+                            stills = remember(state.settings.wallpaper) { viewModel.wallpaper.turnBackdropStills(state.settings.wallpaper) },
+                            load = viewModel.wallpaper::turnBackdrop,
+                            blurAvailable = isWallpaperBlurAvailable(),
+                            progress = windowBlur,
+                        )
+                        // A dialog is its own window, so it shows above the deck and settings alike.
+                        if (sorting.isNotEmpty()) {
+                            WallpaperSortDialog(
+                                candidates = sorting,
+                                preview = viewModel.wallpaper::preview,
+                                onAdd = viewModel.wallpaper::finishSorting,
+                                onCancel = { viewModel.wallpaper.finishSorting(emptyList()) },
+                            )
+                        }
+                        // The deck covers the whole screen, so home is not composed behind it.
+                        if (overlay is Overlay.WallpaperDeck) {
+                            WallpaperDeck(
+                                // Only the turned screen's own library: the other one is not for this wall.
+                                entries = state.settings.wallpaper.entriesFor(orientationOf(LocalConfiguration.current)),
+                                onWallId = state.settings.wallpaper.homeEntryId,
+                                actions = DeckActions(
+                                    loadPicture = viewModel.wallpaper::thumbnail,
+                                    nameOf = viewModel.wallpaper::nameOf,
+                                    videoFile = viewModel.wallpaper::videoFile,
+                                    // A Lock target left by the settings' Set dialog falls back to home.
+                                    onSet = { id ->
+                                        val target = state.settings.wallpaper.target
+                                        viewModel.wallpaper.set(id, if (target == WallpaperTarget.Lock) WallpaperTarget.Home else target)
+                                    },
+                                    onAdd = { pickers.pickWallpapers() },
+                                    onClose = { viewModel.showOverlay(Overlay.None) },
+                                ),
+                            )
+                            return@Box
+                        }
+                        val settingsOverlay = overlay as? Overlay.Settings
+                        if (settingsOverlay != null) {
+                            SettingsScreen(
+                                context = SettingsContext(
+                                    settings = state.settings,
+                                    apps = state.visibleApps,
+                                    hiddenCount = state.customizations.hiddenKeys.size,
+                                    hasContactPermission = viewModel.hasContactPermission(),
+                                    onChange = viewModel::updateSettings,
+                                    onRequestContactPermission = pickers::requestContacts,
+                                    icons = IconSetup(
+                                        packLabel = iconPackLabel,
+                                        previewApps = remember(state.visibleApps, state.settings.menu.favourites) {
+                                            viewModel.icons.previewApps()
+                                        },
+                                        packs = { withContext(Dispatchers.Default) { viewModel.icons.iconPacks() } },
+                                        packSamples = { pack, edge ->
+                                            withContext(Dispatchers.Default) { viewModel.icons.iconPackSamples(pack, edge) }
+                                        },
+                                        onPickPack = viewModel.icons::setIconPack,
+                                        shapeSample = { shape, edge ->
+                                            withContext(Dispatchers.Default) { viewModel.icons.iconSampleWith(shape, edge) }
+                                        },
+                                        styleSample = { style, edge ->
+                                            withContext(Dispatchers.Default) { viewModel.icons.iconSampleWith(style, edge) }
+                                        },
+                                    ),
+                                    labelForKey = { key ->
+                                        viewModel.appFor(key)
+                                            ?.let { state.customizations.labelFor(it) }
+                                            .orEmpty()
+                                    },
+                                    wallpaper = WallpaperActions(
+                                        onAdd = { orientation -> pickers.pickWallpapers(orientation) },
+                                        onSet = viewModel.wallpaper::set,
+                                        onRefit = viewModel.wallpaper::refit,
+                                        onDelete = viewModel.wallpaper::delete,
+                                        onChange = viewModel.wallpaper::update,
+                                        thumbnail = viewModel.wallpaper::thumbnail,
+                                        canvasFor = viewModel.wallpaper::canvasFor,
+                                        liveActive = liveActive,
+                                        onLiveWallpaper = externalScreens::openLiveWallpaper,
+                                        depth = depth,
+                                        onRecomputeDepth = viewModel.depth::recompute,
+                                        onAskNotifications = pickers::requestNotificationsIfMissing,
+                                    ),
+                                    island = IslandSetup(
+                                        isServiceEnabled = islandServiceEnabled,
+                                        hasNotificationAccess = mediaAccess,
+                                        onOpenServiceSettings = externalScreens::openAccessibilitySettings,
+                                        onRequestNotificationAccess = externalScreens::openNotificationAccessSettings,
+                                        onEnabledChanged = viewModel::setIslandEnabled,
+                                    ),
+                                    onImportMenuGlyph = pickers::pickMenuGlyph,
+                                    ownMenuGlyph = cornerMenu.ownGlyph,
+                                    lucide = LucideAccess(
+                                        chosen = cornerMenu.lucideGlyph,
+                                        search = viewModel.menuGlyph::searchLucide,
+                                        vectorOf = viewModel.menuGlyph::lucideVectorOf,
+                                    ),
+                                    onUploadFont = pickers::pickFont,
+                                    onDeleteFont = viewModel.fonts::delete,
+                                    onOpenSystemSettings = externalScreens::openSystemSettings,
+                                    about = AboutSetup(
+                                        version = BuildConfig.VERSION_NAME,
+                                        releaseName = BuildConfig.RELEASE_NAME,
+                                        running = transferRunning,
+                                        onExport = viewModel.transfer::export,
+                                        onImport = { uri -> viewModel.transfer.import(uri, ::restartWithImportedSettings) },
+                                        onReset = viewModel.transfer::reset,
+                                        onDonate = { externalScreens.openWebPage(DONATE_URL) },
+                                        onOpenShop = { externalScreens.openWebPage(SHOP_URL) },
+                                        onOpenWebsite = { externalScreens.openWebPage(OPENVUTURE_URL) },
+                                        onStartOnboarding = firstStartLaunchers::startAgain,
+                                    ),
+                                ),
+                                appearanceKey = appearanceKey,
+                                section = settingsOverlay.section,
+                                onNavigate = { section -> viewModel.showOverlay(Overlay.Settings(section)) },
+                                onClose = { viewModel.showOverlay(Overlay.None) },
+                                blurAvailable = isWallpaperBlurAvailable(),
+                                progress = { settingsIn.value },
+                            )
+                            // Settings report failures (a wallpaper not set), so the snackbar lives here too.
+                            SnackbarHost(
+                                hostState = snackbarHost,
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            ) { data -> Snackbar(snackbarData = data) }
+                            return@Box
+                        }
+
+                        PalveraRoot(
+                            windowSizeClass = calculateWindowSizeClass(this@HomeActivity),
+                            state = state,
+                            editing = editing,
+                            appearanceKey = appearanceKey,
+                            actions = PalveraActions(
+                                labelFor = { key ->
+                                    viewModel.appFor(key)
+                                        ?.let { state.customizations.labelFor(it) }
+                                        .orEmpty()
+                                },
+                                onLaunch = { key -> viewModel.appFor(key)?.let(viewModel::launch) },
+                                onShowMenu = { key -> viewModel.showOverlay(Overlay.ContextMenu(key)) },
+                                onDrop = viewModel::dropItem,
+                                onGridResized = viewModel::onScreenMeasured,
+                                onAddWidget = { viewModel.showOverlay(Overlay.PickWidget) },
+                                widgets = WidgetActions(
+                                    onResize = viewModel.widgets::resizeWidget,
+                                    minimumCells = viewModel.widgets::minimumCells,
+                                    onEdit = viewModel::openEditor,
+                                    lastEdited = viewModel.lastEdited,
+                                ),
+                                // Without the corner button, a long press on empty space is the way into the menu.
+                                onGestureEvent = { event ->
+                                    val opensMenu = state.settings.menu.hideButton && !editing &&
+                                        event is HomeGestureEvent.Fired && event.gesture == HomeGesture.LongPress
+                                    if (opensMenu) cornerMenu.open() else gestures(event)
+                                },
+                                onExitEditing = { viewModel.setEditing(false) },
+                                menu = CornerMenuActions(
+                                    onFunction = { function ->
+                                        when (function) {
+                                            MenuFunction.AppsAndSearch -> drawer.open()
+                                            MenuFunction.EditHome -> viewModel.setEditing(true)
+                                            MenuFunction.Wallpaper -> viewModel.showOverlay(Overlay.WallpaperDeck)
+                                            MenuFunction.Settings -> viewModel.showOverlay(Overlay.Settings())
+                                        }
+                                    },
+                                    onLaunch = viewModel::launchByKey,
+                                    onShowAppMenu = { key -> viewModel.showOverlay(Overlay.ContextMenu(key)) },
+                                    onButtonGesture = { gesture -> gestures(HomeGestureEvent.Fired(gesture)) },
+                                ),
+                            ),
+                            cornerMenu = cornerMenu,
+                            depth = depthOnScreen,
+                            depthPending = depth is DepthState.Working,
+                            // The drawer is translucent: only wallpaper may show through; kept composed under the editor.
+                            modifier = Modifier.graphicsLayer {
+                                alpha = if (overlay is Overlay.WidgetEditor) 0f else 1f - drawer.progress
+                            },
+                        )
+
+                        (overlay as? Overlay.WidgetEditor)?.let { open ->
+                            WidgetEditorOverlay(
+                                viewModel = viewModel,
+                                kind = open.kind,
+                                state = state,
+                                depthBackground = (depth as? DepthState.Ready)?.background,
+                                appearanceKey = appearanceKey,
+                                lowWindow = calculateWindowSizeClass(this@HomeActivity).heightSizeClass == WindowHeightSizeClass.Compact,
+                                onUploadFont = pickers::pickWidgetFont,
+                            )
+                        }
+
+                        // Without a visible field, a leftover query would narrow the grid with no way to widen it.
+                        val drawerFiltering =
+                            state.settings.drawer.showSearchField && query.isNotBlank()
+
+                        // A count saved on a device that offers more is held to this one's range.
+                        val drawerPitch = drawerPitchFor(state.settings.drawer.columns.coerceIn(drawerColumnChoices()))
+
+                        AppDrawer(
+                            state = drawer,
+                            content = AppDrawerContent(
+                                apps = if (drawerFiltering) {
+                                    results.items.filterIsInstance<SearchResult.App>()
+                                } else {
+                                    state.visibleApps
+                                },
+                                otherResults = if (drawerFiltering) {
+                                    results.items.filterNot { it is SearchResult.App }
+                                } else {
+                                    emptyList()
+                                },
+                                query = query,
+                                resultsQuery = if (drawerFiltering) results.query else "",
+                                labelFor = { state.customizations.labelFor(it.app) },
+                                appearanceKey = appearanceKey,
+                                iconSize = drawerPitch * state.settings.drawer.spacing.iconShare,
+                                pitch = drawerPitch,
+                                showLabels = state.settings.drawer.showLabels,
+                                showSearchField = state.settings.drawer.showSearchField,
+                                focusSearchOnOpen = state.settings.drawer.focusSearchOnOpen,
+                            ),
+                            actions = AppDrawerActions(
+                                onQueryChange = viewModel::onQueryChange,
+                                onLaunch = {
+                                    viewModel.launch(it.app)
+                                    drawer.close()
+                                },
+                                onOpen = { result ->
+                                    viewModel.open(result)
+                                    drawer.close()
+                                },
+                                onLongPress = { viewModel.showOverlay(Overlay.ContextMenu(it.app.componentKey)) },
+                                onOpenSettings = {
+                                    drawer.close()
+                                    viewModel.showOverlay(Overlay.Settings())
+                                },
+                            ),
+                        )
+
+                        SearchOverlay(
+                            visible = overlay is Overlay.Search,
+                            query = query,
+                            results = results.items,
+                            resultsQuery = results.query,
+                            appearanceKey = appearanceKey,
+                            labelFor = { state.customizations.labelFor(it.app) },
+                            onQueryChange = viewModel::onQueryChange,
+                            onOpen = { result ->
+                                viewModel.open(result)
+                                viewModel.showOverlay(Overlay.None)
+                            },
+                            onLongPressApp = { viewModel.showOverlay(Overlay.ContextMenu(it.app.componentKey)) },
+                            onDismiss = {
+                                viewModel.clearQuery()
+                                viewModel.showOverlay(Overlay.None)
+                            },
+                        )
+
+                        SnackbarHost(
+                            hostState = snackbarHost,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        ) { data -> Snackbar(snackbarData = data) }
+                    }
+                    }
+
+                    AppOverlays(
+                        viewModel = viewModel,
+                        overlay = overlay,
+                        state = state,
+                        appearanceKey = appearanceKey,
+                        onOverlayChange = viewModel::showOverlay,
+                        onAddWidget = widgetBinding::addWidget,
+                    )
+
+                    // Over everything, settings included: the tour can be asked for from there.
+                    val firstStart by viewModel.firstStart.screen.collectAsStateWithLifecycle()
+                    FirstStartLayer(
+                        screen = firstStart,
+                        setup = firstStartLaunchers.setup,
+                        scene = TourScene(
+                            cornerButton = cornerMenu.buttonBounds,
+                            leftHanded = state.settings.homeScreen.hand == Hand.Left,
+                            isAlphabetOn = state.settings.alphabet.enabled,
+                            previewDrawer = drawer::dragTo,
+                        ),
+                        tour = firstStartLaunchers.tour,
+                        update = remember { firstStartLaunchers.updateNote(externalScreens::openWebPage) },
+                    )
+                }
+            }
+        }
+    }
+
+    companion object {
+        /** Opens the island section: whoever taps that notification wants the switch that removes it. */
+        const val EXTRA_OPEN_ISLAND_SETTINGS = "com.openvuture.palvera.OPEN_ISLAND_SETTINGS"
+
+        private const val DONATE_URL = "https://ko-fi.com/openvuture"
+        private const val OPENVUTURE_URL = "https://openvuture.com/en/"
+        private const val SHOP_URL = "https://openvuture.com/en/shop/"
+    }
+}
+
+private fun orientationOf(configuration: Configuration): WallpaperOrientation =
+    if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) WallpaperOrientation.Landscape else WallpaperOrientation.Portrait

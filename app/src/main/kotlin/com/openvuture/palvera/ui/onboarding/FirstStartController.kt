@@ -1,0 +1,98 @@
+package com.openvuture.palvera.ui.onboarding
+
+import com.openvuture.palvera.data.FirstStartStore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** In the view model: Android's answers relaunch the activity, and the user must return to their card. */
+class FirstStartController(
+    private val store: FirstStartStore,
+    private val versionCode: Int,
+) {
+    private val current = MutableStateFlow<FirstStartScreen>(FirstStartScreen.None)
+    val screen: StateFlow<FirstStartScreen> = current.asStateFlow()
+
+    /** Every change goes through here, so the store always holds the card on screen. */
+    private fun show(screen: FirstStartScreen) {
+        current.value = screen
+        store.saveProgress(screen.toProgress())
+    }
+
+    private var decided = false
+
+    /** Ignores repeat taps while open and answers for a card the flow already passed. */
+    private var asking: SetupStep? = null
+
+    /** True when the question may go out; false while one is already open. */
+    fun startAsking(): Boolean {
+        val setup = current.value as? FirstStartScreen.Setup ?: return false
+        if (asking != null) return false
+        asking = setup.step
+        return true
+    }
+
+    /** Android answered the question [startAsking] sent, either way. */
+    fun onAnswered(facts: FirstStartFacts) {
+        val asked = asking
+        asking = null
+        if ((current.value as? FirstStartScreen.Setup)?.step == asked) nextSetupCard(facts)
+    }
+
+    /** Decides once per process what the launcher opens on; later starts keep what is showing. */
+    fun onLauncherStarted(isFreshInstall: Boolean, facts: FirstStartFacts) {
+        if (decided) return
+        decided = true
+        show(firstScreenOnStart(store.read(), isFreshInstall, versionCode, facts))
+    }
+
+    /** The current setup card was answered, either way; moves on to the next one or the tour. */
+    fun nextSetupCard(facts: FirstStartFacts) {
+        val setup = current.value as? FirstStartScreen.Setup ?: return
+        val next = nextSetupStep(setup.step, facts)
+        show(if (next != null) setup.copy(step = next) else tourOrDone(null, facts))
+    }
+
+    /** A choice card's Back: the card before it, as it was left. */
+    fun previousSetupCard(facts: FirstStartFacts) {
+        val setup = current.value as? FirstStartScreen.Setup ?: return
+        previousSetupStep(setup.step, facts)?.let { show(setup.copy(step = it)) }
+    }
+
+    fun skipSetup(facts: FirstStartFacts) {
+        show(tourOrDone(null, facts))
+    }
+
+    fun nextTourCard(facts: FirstStartFacts) {
+        val tour = current.value as? FirstStartScreen.Tour ?: return
+        show(tourOrDone(tour.step, facts))
+    }
+
+    /** Skip tour, Done, or the last card's own action: the first start is over for good. */
+    fun finish() {
+        store.markTourDone()
+        store.markVersionSeen(versionCode)
+        show(FirstStartScreen.None)
+    }
+
+    /** From Settings, About: the whole first start again; questions already answered stay out. */
+    fun startAgain(facts: FirstStartFacts) {
+        asking = null
+        show(setupStart(facts))
+    }
+
+    fun closeUpdateNote() {
+        store.markTourDone()
+        store.markVersionSeen(versionCode)
+        show(FirstStartScreen.None)
+    }
+
+    private fun tourOrDone(after: TourStep?, facts: FirstStartFacts): FirstStartScreen {
+        val next = nextTourStep(after, facts)
+        if (next == null) {
+            finish()
+            return FirstStartScreen.None
+        }
+        return FirstStartScreen.Tour(next)
+    }
+}

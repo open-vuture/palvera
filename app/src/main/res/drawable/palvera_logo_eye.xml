@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The blossom's eye of the Palvera logo alone, on the logo's own canvas, so settings can draw it in
+  the accent exactly over palvera_logo.xml, which leaves it out. Generated with palvera_logo.xml by
+  tools/icon/logo_drawable.py; regenerate, never edit the path by hand.
+-->
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="VectorPath"
+    android:width="320.4dp"
+    android:height="76.6dp"
+    android:viewportWidth="640.7"
+    android:viewportHeight="153.2">
+
+    <group
+        android:translateX="109.6"
+        android:translateY="126.6">
+        <path
+            android:fillColor="#FFE9EEF7"
+            android:fillType="evenOdd"
+            android:pathData="M-32.12 -60.29 L-32.46 -60.65 L-32.84 -60.98 L-33.26 -61.28 L-33.72 -61.53 L-34.21 -61.76 L-34.73 -61.94 L-35.29 -62.09 L-35.88 -62.19 L-36.49 -62.26 L-37.12 -62.29 L-37.78 -62.28 L-38.46 -62.23 L-39.15 -62.14 L-39.85 -62.01 L-40.56 -61.84 L-41.28 -61.63 L-42.00 -61.39 L-42.72 -61.11 L-43.44 -60.80 L-44.15 -60.45 L-44.86 -60.08 L-45.55 -59.67 L-46.22 -59.23 L-46.88 -58.77 L-47.52 -58.28 L-48.13 -57.77 L-48.72 -57.24 L-49.28 -56.69 L-49.81 -56.12 L-50.31 -55.55 L-50.77 -54.96 L-51.19 -54.36 L-51.57 -53.76 L-51.91 -53.15 L-52.21 -52.54 L-52.47 -51.94 L-52.68 -51.34 L-52.85 -50.75 L-52.97 -50.16 L-53.04 -49.59 L-53.07 -49.04 L-53.04 -48.50 L-52.98 -47.98 L-52.86 -47.48 L-52.70 -47.01 L-52.49 -46.56 L-52.24 -46.14 L-51.94 -45.74 L-51.60 -45.38 L-51.23 -45.06 L-50.81 -44.76 L-50.35 -44.50 L-49.86 -44.28 L-49.33 -44.10 L-48.78 -43.95 L-48.19 -43.84 L-47.58 -43.78 L-46.94 -43.75 L-46.29 -43.76 L-45.61 -43.81 L-44.92 -43.90 L-44.22 -44.03 L-43.51 -44.20 L-42.79 -44.40 L-42.07 -44.65 L-41.35 -44.92 L-40.63 -45.24 L-39.92 -45.58 L-39.21 -45.96 L-38.52 -46.37 L-37.84 -46.81 L-37.19 -47.27 L-36.55 -47.76 L-35.93 -48.27 L-35.35 -48.80 L-34.79 -49.35 L-34.26 -49.91 L-33.76 -50.49 L-33.30 -51.08 L-32.88 -51.68 L-32.50 -52.28 L-32.15 -52.89 L-31.85 -53.49 L-31.60 -54.10 L-31.39 -54.70 L-31.22 -55.29 L-31.10 -55.87 L-31.03 -56.45 L-31.00 -57.00 L-31.02 -57.54 L-31.09 -58.06 L-31.21 -58.56 L-31.37 -59.03 L-31.58 -59.48 L-31.83 -59.90 Z" />
+    </group>
+</vector>

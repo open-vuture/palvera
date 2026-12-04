@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      A launcher has to enumerate every installed app. Since Android 11 that needs an
+      explicit <queries> block; QUERY_ALL_PACKAGES is not required for this and would
+      only add a Play Store policy review for no gain.
+    -->
+    <!--
+      Optional, and only requested when the user switches contact search on. Search keeps
+      working without it, with one source fewer.
+    -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <!--
+      Setting the wallpaper from the launcher's own Wallpaper section. A normal, install-time
+      permission: there is no runtime dialog for it and nothing else in the app can use it.
+    -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
+    <!-- Uninstall from the app menu: since API 28 the package installer silently drops ACTION_DELETE without this. Normal permission; the system still asks before every removal. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+    <!--
+      A wallpaper slideshow on a timer runs on an AlarmManager alarm, and alarms do not survive
+      a reboot. Without this the slideshow would quietly stop at the next restart.
+    -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- The weather widget asks Open-Meteo for the forecast of the city the user typed. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+      The agenda widget reads the next appointments. Asked at run time, from the widget, only
+      once one is placed; without it the widget offers the request instead of events.
+    -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
+    <!-- The timer widget's end is a notification; asked on Android 13+ when a timer starts. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!--
+      Rings the timer on the second. The user grants it in system settings; without it the
+      timer still rings, possibly a little late in deep sleep. Lint takes it for a system-only
+      permission; its protection level is appop, which the user grants in system settings.
+    -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        tools:ignore="ProtectedPermissions" />
+
+    <queries>
+        <!-- Opening a contact from a search result. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="vnd.android.cursor.item/contact" />
+        </intent>
+        <!-- Handing a query to the web. -->
+        <intent>
+            <action android:name="android.intent.action.WEB_SEARCH" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!--
+          Icon packs. Nothing in the platform declares one, so a pack announces itself with
+          one of these actions, and a pack with no launcher activity of its own is invisible
+          without them.
+        -->
+        <intent>
+            <action android:name="org.adw.launcher.THEMES" />
+        </intent>
+        <intent>
+            <action android:name="com.gau.go.launcherex.theme" />
+        </intent>
+        <intent>
+            <action android:name="com.novalauncher.THEME" />
+        </intent>
+        <intent>
+            <action android:name="com.anddoes.launcher.THEME" />
+        </intent>
+        <intent>
+            <action android:name="ch.deletescape.lawnchair.ICONPACK" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".PalveraApplication"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Palvera">
+
+        <activity
+            android:name=".HomeActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true"
+            android:excludeFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|density"
+            android:windowSoftInputMode="adjustNothing"
+            android:theme="@style/Theme.Palvera.Home">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+        </activity>
+
+        <!--
+          Palvera's icon in app lists. From another launcher it opens Palvera without making it the
+          default home; from Palvera's own drawer it opens settings (launcher/AppListEntry.kt).
+          An alias rather than a second activity, so both land in the one singleTask home.
+        -->
+        <activity-alias
+            android:name=".AppEntry"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:targetActivity=".HomeActivity">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity-alias>
+
+        <!--
+          Registered so the platform will answer MediaSessionManager.getActiveSessions, which
+          only talks to a bound notification listener. It handles no notifications: the media
+          player widget needs the binding, not the stream. Inert until the user grants access
+          in the system's own settings screen, and the widget says so rather than sitting
+          there empty.
+        -->
+        <service
+            android:name=".launcher.PalveraNotificationListener"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!--
+          Carries the wallpaper slideshow while the launcher is not running: the repeating
+          alarm, and the reboot or update that wiped it and needs it laid down again.
+          Not exported - only the alarm this app scheduled and the system's own broadcasts
+          reach it.
+        -->
+        <receiver
+            android:name=".launcher.WallpaperAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+          Palvera's live wallpaper: plays a chosen video, and swaps between the portrait and the
+          landscape choice in the frame the screen turns. Exported with BIND_WALLPAPER, so only
+          the system's wallpaper manager can bind it; the user picks it in the system's picker.
+        -->
+        <service
+            android:name=".launcher.live.PalveraWallpaperService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/palvera_wallpaper" />
+        </service>
+
+        <!-- The timer widget's end: only the alarm this app scheduled reaches it. -->
+        <receiver
+            android:name=".launcher.widgets.TimerFinishedReceiver"
+            android:exported="false" />
+
+        <!--
+          Holds the island's window, and that is the whole of what it is for.
+
+          An accessibility service is the only kind of app component that may put a window above
+          the status bar and the lock screen. Measured on a Pixel 8 Pro: an accessibility overlay
+          is window layer 311000, the lock screen 171000, the status bar 151000, and an ordinary
+          app overlay 111000. From 111000 the island was drawn under the system's own icons, and
+          FLAG_SHOW_WHEN_LOCKED was accepted and ignored, because z-order follows the window type.
+
+          It reads nothing. The configuration below declares no accessibility event types and
+          canRetrieveWindowContent="false", so the platform sends it nothing and it can ask for
+          nothing. The user switches it on in Android's own settings; nothing here is granted over
+          adb, and it replaced a foreground service, its permanent notification and three
+          permissions.
+        -->
+        <service
+            android:name=".launcher.island.IslandAccessibilityService"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/island_accessibility_service" />
+        </service>
+
+    </application>
+
+</manifest>

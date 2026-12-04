@@ -1,0 +1,258 @@
+package com.openvuture.palvera.data
+
+import com.openvuture.palvera.launcher.palicons.PaliconsPack
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.mutablePreferencesOf
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+
+/** Key-by-key mapping is where one line silently drops a setting; no Android needed. */
+class SettingsPreferencesTest {
+
+    private fun roundTrip(settings: Settings): Settings =
+        mutablePreferencesOf().apply { putSettings(settings) }.toSettings()
+
+    @Test
+    fun `the retired drawer blur switch is dropped on the next write`() {
+        val retired = booleanPreferencesKey("drawer_blur")
+        val stored = mutablePreferencesOf(retired to true).apply { putSettings(Settings()) }
+        assertFalse(retired in stored)
+    }
+
+    @Test
+    fun `the old drawer sliders become the nearest presets`() {
+        assertEquals(5, columnsForLegacyScale(1f))
+        assertEquals(3, columnsForLegacyScale(2f))
+        assertEquals(7, columnsForLegacyScale(0.75f))
+        assertEquals(DrawerSpacing.Tight, spacingForLegacyFactor(0.5f))
+        assertEquals(DrawerSpacing.Normal, spacingForLegacyFactor(1f))
+        assertEquals(DrawerSpacing.Relaxed, spacingForLegacyFactor(2.5f))
+    }
+
+    @Test
+    fun `a fresh install starts on Palicons, and choosing each app's own icon sticks`() {
+        assertEquals(PaliconsPack.PACKAGE, mutablePreferencesOf().toSettings().appearance.iconPack)
+        val ownIcons = Settings().let { it.copy(appearance = it.appearance.copy(iconPack = null)) }
+        assertEquals(null, roundTrip(ownIcons).appearance.iconPack)
+    }
+
+    @Test
+    fun `defaults survive a round trip`() {
+        assertEquals(Settings(), roundTrip(Settings()))
+    }
+
+    @Test
+    fun `an empty store reads back exactly the defaults`() {
+        // Round trips miss fallbacks; a fresh install reads an empty store.
+        assertEquals(Settings(), mutablePreferencesOf().toSettings())
+    }
+
+    @Test
+    fun `every clock setting survives, including the one that colours it`() {
+        val clock = ClockSettings(
+            face = ClockFace.VerticalDigits,
+            timeScale = 0.8f,
+            alignment = ClockAlignment.End,
+            hourFormat = HourFormat.TwentyFour,
+            showSeconds = true,
+            showDate = false,
+            datePreset = DatePreset.Numeric,
+            customDatePattern = "d MMM",
+            dateUppercase = true,
+            accent = ClockAccent.Time,
+        )
+
+        assertEquals(clock, roundTrip(Settings(widgets = WidgetSettings(clock = clock))).widgets.clock)
+    }
+
+    @Test
+    fun `every corner button gesture survives with its own binding`() {
+        val gestures = GestureSettings(
+            buttonDoubleTap = GestureBinding(GestureAction.OpenSearch),
+            buttonTripleTap = GestureBinding(GestureAction.OpenSettings),
+            buttonHold = GestureBinding(GestureAction.EditMode),
+            buttonSwipeVertical = GestureBinding(GestureAction.OpenAppList),
+            buttonSwipeHorizontal = GestureBinding(GestureAction.OpenApp, "com.example/.Main"),
+        )
+
+        assertEquals(gestures, roundTrip(Settings(gestures = gestures)).gestures)
+    }
+
+    @Test
+    fun `every accent choice survives on its own`() {
+        for (accent in ClockAccent.entries) {
+            val settings = Settings(
+                widgets = WidgetSettings(clock = ClockSettings(accent = accent)),
+            )
+            assertEquals(accent, roundTrip(settings).widgets.clock.accent)
+        }
+    }
+
+    @Test
+    fun `fonts, icon shape, hand, button shape, Lucide glyph and drawer spacing survive`() {
+        val settings = Settings(
+            appearance = Appearance(
+                iconShape = IconShape.Round,
+                headingFont = FontChoice.Uploaded("abc-123"),
+                bodyFont = FontChoice.Builtin(ClockFont.Fraunces),
+            ),
+            homeScreen = HomeScreenSettings(hand = Hand.Left),
+            menu = MenuSettings(glyph = MenuGlyph.Lucide, glyphLucide = "house", buttonShape = ButtonShape.Round),
+            drawer = DrawerSettings(spacing = DrawerSpacing.Relaxed),
+        )
+        val back = roundTrip(settings)
+
+        assertEquals(settings.appearance, back.appearance)
+        assertEquals(settings.homeScreen, back.homeScreen)
+        assertEquals(settings.menu, back.menu)
+        assertEquals(settings.drawer, back.drawer)
+    }
+
+    @Test
+    fun `the information widgets' settings survive, an unset place and date included`() {
+        val info = InfoWidgetSettings(
+            weather = WeatherSettings(WeatherPlace("Berlin", 52.52, 13.41), TemperatureUnit.Fahrenheit),
+            timer = TimerSettings(durationSeconds = 25 * 60, endsAt = 1_700_000_000_000L),
+            countdown = CountdownSettings("Trip", java.time.LocalDate.of(2026, 12, 24)),
+        )
+        assertEquals(info, roundTrip(Settings(widgets = WidgetSettings(info = info))).widgets.info)
+
+        val cleared = info.copy(weather = WeatherSettings(), timer = TimerSettings(), countdown = CountdownSettings())
+        assertEquals(cleared, roundTrip(Settings(widgets = WidgetSettings(info = cleared))).widgets.info)
+    }
+
+    @Test
+    fun `widget fonts survive per wallpaper, and a removed picture's go with it`() {
+        val wallpaper = WallpaperSettings(entries = listOf(WallpaperEntry("a")), currentId = "a")
+        val fonts = WidgetFontBook(
+            default = WidgetFonts(FontChoice.Builtin(ClockFont.Syne), FontChoice.Uploaded("x-1")),
+            byWall = mapOf(
+                "a" to WidgetFonts(FontChoice.Builtin(ClockFont.SpaceMono), FontChoice.Default),
+                "gone" to WidgetFonts(),
+            ),
+        )
+        val back = roundTrip(Settings(wallpaper = wallpaper, widgets = WidgetSettings(fonts = fonts))).widgets.fonts
+
+        assertEquals(fonts.default, back.default)
+        assertEquals(mapOf("a" to fonts.byWall.getValue("a")), back.byWall)
+        assertEquals(fonts.byWall.getValue("a"), back.fontsFor("a"))
+        assertEquals(fonts.default, back.fontsFor("other"))
+    }
+
+    @Test
+    fun `the clock's old font becomes the default numbers font`() {
+        val stored = mutablePreferencesOf().apply {
+            this[androidx.datastore.preferences.core.stringPreferencesKey("clock_font")] = "Fraunces"
+        }
+        assertEquals(FontChoice.Builtin(ClockFont.Fraunces), stored.toSettings().widgets.fonts.default.figure)
+
+        val untouched = mutablePreferencesOf().apply {
+            this[androidx.datastore.preferences.core.stringPreferencesKey("clock_font")] = "b:System"
+        }
+        assertEquals(WidgetFonts().figure, untouched.toSettings().widgets.fonts.default.figure)
+    }
+
+    @Test
+    fun `the wallpaper library and its slideshow survive`() {
+        val wallpaper = WallpaperSettings(
+            entries = listOf(
+                WallpaperEntry("one", WallpaperFit.Fit, zoom = 1.5f, offsetX = -0.4f),
+                WallpaperEntry("two"),
+            ),
+            currentId = "two",
+            target = WallpaperTarget.Both,
+            trigger = SlideshowTrigger.Interval,
+            interval = SlideshowInterval.SixHourly,
+            shuffle = true,
+            lastChangedAt = 1_700_000_000_000L,
+            depthEffect = true,
+            outline = true,
+            outlineStyle = OutlineStyle.Ink,
+            outlineReveal = OutlineReveal.Iris,
+            homeWallpaperId = 42,
+        )
+
+        val back = roundTrip(Settings(wallpaper = wallpaper)).wallpaper
+
+        assertEquals(wallpaper.entries.map { it.id }, back.entries.map { it.id })
+        assertEquals(wallpaper.currentId, back.currentId)
+        assertEquals(wallpaper.target, back.target)
+        assertEquals(wallpaper.trigger, back.trigger)
+        assertEquals(wallpaper.interval, back.interval)
+        assertEquals(wallpaper.shuffle, back.shuffle)
+        assertEquals(wallpaper.lastChangedAt, back.lastChangedAt)
+        assertEquals(true, back.depthEffect)
+        assertEquals(true, back.outline)
+        assertEquals(OutlineStyle.Ink, back.outlineStyle)
+        assertEquals(OutlineReveal.Iris, back.outlineReveal)
+        assertEquals(42, back.homeWallpaperId)
+        assertEquals(WallpaperFit.Fit, back.entries.first().fit)
+        assertEquals(1.5f, back.entries.first().zoom, 0.01f)
+    }
+
+    @Test
+    fun `a stored built-in colour source reads back as wallpaper`() {
+        // "Built in" is no longer a choice.
+        val stored = mutablePreferencesOf().apply {
+            this[androidx.datastore.preferences.core.stringPreferencesKey("color_source")] = "Builtin"
+        }
+        assertEquals(ColorSource.Wallpaper, stored.toSettings().appearance.colorSource)
+    }
+
+    @Test
+    fun `appearance, drawer and search survive`() {
+        val settings = Settings(
+            appearance = Appearance(
+                colorSource = ColorSource.Custom,
+                customAccent = 0xFF3E9E8F.toInt(),
+                wallpaperStrength = WallpaperColourStrength.Soft,
+                theme = ThemeMode.Dark,
+                themedIcons = true,
+                tintUnthemedIcons = false,
+                iconPack = "com.example.pack",
+            ),
+            drawer = DrawerSettings(showSearchField = false, columns = 3),
+            search = SearchSettings(searchWeb = false, webSearchEngine = WebSearchEngine.Ecosia),
+        )
+
+        val back = roundTrip(settings)
+
+        assertEquals(settings.appearance, back.appearance)
+        assertEquals(settings.drawer, back.drawer)
+        assertEquals(settings.search, back.search)
+    }
+
+    @Test
+    fun `every island setting survives, each off its default`() {
+        val island = IslandSettings(
+            enabled = true,
+            showMedia = false,
+            showCharging = false,
+            showAlarms = false,
+            showNotifications = true,
+            onLockScreen = false,
+            queueEvents = false,
+            hideInLandscape = false,
+            compactSeconds = IslandSettings.MAX_COMPACT_SECONDS,
+            widthDp = 200,
+            heightDp = 40,
+            offsetXDp = -24,
+            offsetYDp = 12,
+        )
+
+        assertEquals(island, roundTrip(Settings(island = island)).island)
+    }
+
+    @Test
+    fun `a stored duration outside the range is clamped rather than crashing the home screen`() {
+        // Old or hand-edited values must not throw from the data class's `require` at startup.
+        val stored = mutablePreferencesOf().apply {
+            putSettings(Settings())
+            this[intPreferencesKey("island_compact_seconds")] = 900
+        }
+
+        assertEquals(IslandSettings.MAX_COMPACT_SECONDS, stored.toSettings().island.compactSeconds)
+    }
+}

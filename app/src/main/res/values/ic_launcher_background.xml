@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default launcher icon colours: a pale blue forget-me-not on a deep night plate. -->
+<resources>
+    <color name="ic_launcher_background">#16213A</color>
+    <color name="ic_launcher_mark">#E9EEF7</color>
+</resources>

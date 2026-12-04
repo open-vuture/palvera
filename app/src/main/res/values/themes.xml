@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.Palvera" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!--
+      The home screen sits on top of the wallpaper, so its window has to be
+      translucent and wallpaper-backed. Without this the launcher paints an opaque
+      background over the wallpaper the user picked.
+
+      windowIsTranslucent is not redundant next to the transparent background: the window
+      manager refuses setBackgroundBlurRadius on a window it considers opaque, and a
+      transparent windowBackground alone does not change that verdict. Without the flag the
+      app drawer asks for its blur, is not refused, and nothing happens.
+    -->
+    <style name="Theme.Palvera.Home" parent="Theme.Palvera">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowTranslucentStatus">false</item>
+        <item name="android:windowTranslucentNavigation">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+    </style>
+
+</resources>
