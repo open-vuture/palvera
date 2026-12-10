@@ -14,6 +14,7 @@ class SetupActions(
     val onTurnOnLiveWallpaper: () -> Unit,
     val onAllowContacts: () -> Unit,
     val onAllowNotifications: () -> Unit,
+    val onAllowNetwork: () -> Unit,
     val choices: SetupChoices,
 )
 
@@ -58,6 +59,12 @@ fun FirstStartSetup(screen: FirstStartScreen.Setup, actions: SetupActions) {
             title = stringResource(R.string.first_start_notifications_title),
             paragraphs = paragraphs(R.string.first_start_notifications_text),
             actions = CardActions(notNow, actions.onNotNow, stringResource(R.string.first_start_allow), actions.onAllowNotifications),
+            titleEnd = count,
+        )
+        SetupStep.Network -> FirstStartCard(
+            title = stringResource(R.string.first_start_network_title),
+            paragraphs = paragraphs(R.string.first_start_network_text, R.string.first_start_network_where),
+            actions = CardActions(notNow, actions.onNotNow, stringResource(R.string.first_start_open_settings), actions.onAllowNetwork),
             titleEnd = count,
         )
     }

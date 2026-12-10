@@ -11,6 +11,9 @@ import com.openvuture.palvera.BuildConfig
 import com.openvuture.palvera.R
 import com.openvuture.palvera.data.Favourites
 import com.openvuture.palvera.data.FirstStartStore
+import com.openvuture.palvera.data.UpdateCheckStore
+import com.openvuture.palvera.launcher.update.UpdateInstallReceiver
+import com.openvuture.palvera.launcher.update.UpdateInstaller
 import com.openvuture.palvera.data.Settings
 import com.openvuture.palvera.data.WidgetKind
 import com.openvuture.palvera.launcher.AppCustomizations
@@ -100,6 +103,14 @@ class PalveraViewModel(application: Application) : AndroidViewModel(application)
     )
 
     val firstStart = FirstStartController(FirstStartStore(application), BuildConfig.VERSION_CODE)
+
+    val update = UpdateController(
+        store = UpdateCheckStore(application),
+        scope = viewModelScope,
+        installedVersion = BuildConfig.VERSION_NAME,
+        updatePackage = UpdateInstaller(application),
+        installOutcomes = UpdateInstallReceiver.installOutcomes,
+    )
 
     val transfer = SettingsTransferController(
         context = application,

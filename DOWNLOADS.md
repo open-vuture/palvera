@@ -16,7 +16,11 @@ Thanks in advance to everyone supporting the project, and have fun with your alm
 
 <br>
 
-<p><a href="https://github.com/open-vuture/palvera/releases/download/v0.6.0/palvera-0.6.0.apk"><img src="assets/downloads/0.6.0.png" alt="Palvera 0.6.0 Azalea, beta, 4 December 2026: download the universal APK" width="100%"></a></p>
+<p><a href="https://github.com/open-vuture/palvera/releases/download/v0.6.1/palvera-0.6.1.apk"><img src="assets/downloads/0.6.1.png" alt="Palvera 0.6.1 Azalea, released 11 December 2026: download the universal APK" width="100%"></a></p>
+
+<br>
+
+<p><a href="https://github.com/open-vuture/palvera/releases/download/v0.6.0/palvera-0.6.0.apk"><img src="assets/downloads/0.6.0.png" alt="Palvera 0.6.0 Azalea, released 4 December 2026: download the universal APK" width="100%"></a></p>
 
 <br>
 

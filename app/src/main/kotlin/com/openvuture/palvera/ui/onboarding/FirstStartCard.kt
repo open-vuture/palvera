@@ -29,6 +29,15 @@ import com.openvuture.palvera.ui.components.PopoutButton
 import com.openvuture.palvera.ui.components.PopoutCard
 import com.openvuture.palvera.ui.components.PopoutSecondaryButton
 import com.openvuture.palvera.ui.theme.Palvera
+import com.openvuture.palvera.ui.theme.GridMetrics
+import androidx.compose.ui.semantics.Role
+import com.openvuture.palvera.ui.settings.SettingsIcons
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.vector.ImageVector
 
 /** A card's two actions: the quiet one first, the main one in the accent. */
 class CardActions(
@@ -36,6 +45,8 @@ class CardActions(
     val onSecondary: () -> Unit,
     val mainLabel: String,
     val onMain: () -> Unit,
+    val secondaryIcon: ImageVector? = null,
+    val mainIcon: ImageVector? = null,
 )
 
 /** The home screen is dimmed behind the card, and everything under it takes no touch. */
@@ -47,6 +58,8 @@ fun FirstStartCard(
     titleEnd: (@Composable () -> Unit)? = null,
     /** What the card lets the user pick, under its sentences. */
     options: (@Composable () -> Unit)? = null,
+    /** A round X in the card's top corner, for a card whose two buttons are both ways onward. */
+    onClose: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier
@@ -56,7 +69,14 @@ fun FirstStartCard(
         contentAlignment = Alignment.Center,
     ) {
         PopoutCard(
-            header = { Wordmark(Modifier.fillMaxWidth().padding(top = Palvera.space.sm)) },
+            header = {
+                Box(Modifier.fillMaxWidth()) {
+                    // Narrowed by the X on both sides, so it stays centred and never runs under it.
+                    val beside = if (onClose != null) GridMetrics.minimumTouchTarget else 0.dp
+                    Wordmark(Modifier.fillMaxWidth().padding(top = Palvera.space.sm, start = beside, end = beside))
+                    onClose?.let { CornerClose(it, Modifier.align(Alignment.TopEnd)) }
+                }
+            },
             title = { Text(title) },
             titleEnd = titleEnd,
             titleStyle = MaterialTheme.typography.headlineSmall,
@@ -64,15 +84,35 @@ fun FirstStartCard(
             aside = options?.let { { Sentences(paragraphs) } },
             text = {
                 if (options == null) {
-                    Sentences(paragraphs)
+                    // Three stacked buttons on a low screen at a large font leave the sentences less room.
+                    Box(Modifier.verticalScroll(rememberScrollState())) { Sentences(paragraphs) }
                 } else {
                     Box(Modifier.verticalScroll(rememberScrollState())) { options() }
                 }
             },
-            dismissButton = { PopoutSecondaryButton(actions.secondaryLabel, actions.onSecondary) },
-            confirmButton = { PopoutButton(actions.mainLabel, actions.onMain) },
+            dismissButton = { PopoutSecondaryButton(actions.secondaryLabel, actions.onSecondary, icon = actions.secondaryIcon) },
+            confirmButton = { PopoutButton(actions.mainLabel, actions.onMain, icon = actions.mainIcon) },
             sideBySideWhenLow = options != null,
         )
+    }
+}
+
+/** Filled like the card's other buttons (never a bare glyph on the plate), 40dp inside a 48dp touch area. */
+@Composable
+private fun CornerClose(onClose: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(GridMetrics.minimumTouchTarget)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClose),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier.size(CLOSE_SIZE).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(SettingsIcons.Close, contentDescription = stringResource(R.string.common_close), modifier = Modifier.size(CLOSE_GLYPH))
+        }
     }
 }
 
@@ -121,3 +161,5 @@ internal fun Modifier.swallowTouches(): Modifier = pointerInput(Unit) {
 /** Dark enough to read on any wallpaper; 0.62 was too bright on the phone. */
 private const val CARD_SCRIM = 0.85f
 private val WORDMARK_WIDTH = 240.dp
+private val CLOSE_SIZE = 40.dp
+private val CLOSE_GLYPH = 20.dp

@@ -10,8 +10,8 @@ upload) follow the release skill; this page holds the rules that are Palvera's o
 | Part | Goes up when | Example |
 |---|---|---|
 | Major | An update asks something of the user or takes something away: settings, widgets or the home screen cannot be carried over, the minimum Android version rises, or the app is rebuilt so that one has to find one's way again | `1.x` → `2.0.0` |
-| Minor | A step the user notices straight away: a new area or a rebuilt one, or settings that are reset. The rule of thumb: you would tell someone about it as a new version | `0.6.3` → `0.7.0` |
-| Patch | Every other test release: fixes, polish, small options, reworded text | `0.6.0` → `0.6.1` |
+| Minor | A step the user notices straight away: a whole area rebuilt or a new one of that weight (gestures reworked from the ground up, for example), or settings that are reset. The rule of thumb: you would tell someone about it as a new version | `0.6.3` → `0.7.0` |
+| Patch | Every other test release: fixes, polish, small options, reworded text, and additions inside an existing area such as a new widget or a new menu (decided 2026-12-10: the update check ships as a patch) | `0.6.0` → `0.6.1` |
 
 - Patch falls back to 0 when minor goes up, minor when major goes up.
 - A major step is never marketing and never "a lot was added". With clean migrations Palvera can
@@ -52,7 +52,8 @@ stands, with its tags and releases.
 
 The changelog is written once, in `CHANGELOG.md`. Its section for a version becomes the release
 notes of the public repo's release, which GitHub receives unchanged; the website reads them from
-GitHub's releases, and the app's update note links there (`open-vuture/palvera/releases`).
+GitHub's releases, and the app's update note links to that changelog page
+(`openvuture.com/en/projects/palvera/changelog/`).
 
 Each release adds one row to `release-repo/DOWNLOADS.md`, newest on top, with a card picture
 rendered by `assets/dev/readme/downloads.cjs` (run from `release-repo/`, entry added to its

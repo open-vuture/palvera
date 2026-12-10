@@ -2,7 +2,7 @@
 
 <br>
 
-<p align="center"><a href="https://openvuture.com/en/projects/palvera/"><img src="assets/website.png" alt="Go to website" height="48"></a></p>
+<p align="center"><a href="https://openvuture.com/en/projects/palvera/"><img src="assets/website.png" alt="Go to website" height="48"></a>&nbsp;&nbsp;<a href="https://ko-fi.com/openvuture"><img src="assets/support.png" alt="Support on Ko-fi" height="48"></a></p>
 
 <br>
 

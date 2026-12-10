@@ -28,9 +28,16 @@ else
   application_id="${application_id}.debug"
 fi
 
+# A test build asks another server for updates; its own name keeps it from ever being published as the release APK.
+source_flag="${ORG_GRADLE_PROJECT_palveraUpdateSource:-github}"
+suffix="$variant"
+[[ "$source_flag" == "test" ]] && suffix="${variant}-test"
+
 mkdir -p dist
-target="dist/palvera-${version}-${variant}.apk"
+target="dist/palvera-${version}-${suffix}.apk"
 cp "$source_apk" "$target"
+# The update check reads this beside the APK where the release server publishes no digest of its own.
+(cd dist && sha256sum "$(basename "$target")" > "$(basename "$target").sha256")
 
 echo "$target"
 echo "  size:    $(du -h "$target" | cut -f1)"

@@ -1,5 +1,6 @@
 package com.openvuture.palvera.ui
 
+import android.appwidget.AppWidgetProviderInfo
 import android.util.Log
 import androidx.annotation.StringRes
 import com.openvuture.palvera.R
@@ -26,6 +27,7 @@ import com.openvuture.palvera.launcher.home.resizeWidgetTo
 import com.openvuture.palvera.launcher.home.restore
 import com.openvuture.palvera.launcher.home.retainWidgets
 import com.openvuture.palvera.launcher.home.trustedLiveIds
+import com.openvuture.palvera.ui.theme.GridMetrics
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -111,8 +113,7 @@ class HomeLayoutController(
     /** At the first free spot, as large as the provider says it needs and the grid allows. */
     fun placeWidget(appWidgetId: Int) {
         val info = widgetHost.infoFor(appWidgetId)
-        val minWidthDp = info?.minWidth.toDp()
-        val minHeightDp = info?.minHeight.toDp()
+        val (minWidthDp, minHeightDp) = drawnMinimumDp(info, info?.minWidth, info?.minHeight)
         place(WidgetKind.App(appWidgetId), framed = true) { grid ->
             widgetCellsFor(minWidthDp, minHeightDp, cellDp, grid.columns, grid.rows)
         }
@@ -267,12 +268,23 @@ class HomeLayoutController(
         is WidgetKind.App -> {
             // A provider that sets no resize minimum may not be drawn below its default size.
             val info = widgetHost.infoFor(kind.appWidgetId)
-            widgetMinimumCellsFor(
-                minWidthDp = (info?.minResizeWidth?.takeIf { it > 0 } ?: info?.minWidth).toDp(),
-                minHeightDp = (info?.minResizeHeight?.takeIf { it > 0 } ?: info?.minHeight).toDp(),
-                cellDp = cellDp,
+            val (minWidthDp, minHeightDp) = drawnMinimumDp(
+                info,
+                widthPx = info?.minResizeWidth?.takeIf { it > 0 } ?: info?.minWidth,
+                heightPx = info?.minResizeHeight?.takeIf { it > 0 } ?: info?.minHeight,
             )
+            widgetMinimumCellsFor(minWidthDp, minHeightDp, cellDp)
         }
+    }
+
+    // Without the host view's padding and the gutter a 40 dp player got 16 dp and drew nothing (issue #5).
+    private fun drawnMinimumDp(info: AppWidgetProviderInfo?, widthPx: Int?, heightPx: Int?): Pair<Int, Int> {
+        if (info == null) return 0 to 0
+        val (paddingWidthPx, paddingHeightPx) = widgetHost.innerPaddingPx(info)
+        val gutterDp = GridMetrics.gutter.value.roundToInt()
+        fun withSurroundings(sizePx: Int?, paddingPx: Int): Int =
+            sizePx.toDp().let { if (it == 0) 0 else it + paddingPx.toDp() + gutterDp }
+        return withSurroundings(widthPx, paddingWidthPx) to withSurroundings(heightPx, paddingHeightPx)
     }
 
     /** Providers report sizes in pixels; the grid is in dp. */

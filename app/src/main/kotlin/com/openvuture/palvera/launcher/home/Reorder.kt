@@ -4,8 +4,7 @@ import com.openvuture.palvera.data.WidgetKind
 import kotlin.math.abs
 import kotlin.math.sign
 
-// Ported from AOSP Launcher3's ReorderAlgorithm and CellLayout
-// (Apache License 2.0, Copyright The Android Open Source Project).
+// Ported from AOSP Launcher3's ReorderAlgorithm and CellLayout (Apache License 2.0, Copyright The Android Open Source Project).
 
 /** One step in a direction; both zero means "no preference". */
 private data class Direction(val dx: Int, val dy: Int)

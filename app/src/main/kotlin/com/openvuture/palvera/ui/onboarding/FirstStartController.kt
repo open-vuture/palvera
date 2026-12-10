@@ -19,7 +19,10 @@ class FirstStartController(
         store.saveProgress(screen.toProgress())
     }
 
-    private var decided = false
+    private val _isDecided = MutableStateFlow(false)
+
+    /** False until the start screen is chosen: None before that only means "not known yet". */
+    val isDecided: StateFlow<Boolean> = _isDecided.asStateFlow()
 
     /** Ignores repeat taps while open and answers for a card the flow already passed. */
     private var asking: SetupStep? = null
@@ -41,9 +44,9 @@ class FirstStartController(
 
     /** Decides once per process what the launcher opens on; later starts keep what is showing. */
     fun onLauncherStarted(isFreshInstall: Boolean, facts: FirstStartFacts) {
-        if (decided) return
-        decided = true
+        if (_isDecided.value) return
         show(firstScreenOnStart(store.read(), isFreshInstall, versionCode, facts))
+        _isDecided.value = true
     }
 
     /** The current setup card was answered, either way; moves on to the next one or the tour. */
@@ -81,10 +84,17 @@ class FirstStartController(
         show(setupStart(facts))
     }
 
-    fun closeUpdateNote() {
+    fun closeUpdateNote(facts: FirstStartFacts) {
+        // A late tap on the fading card would bring the network note back.
+        if (current.value != FirstStartScreen.UpdateNote) return
         store.markTourDone()
         store.markVersionSeen(versionCode)
-        show(FirstStartScreen.None)
+        val needsNetwork = !facts.hasNetwork && facts.isUpdateCheckOn
+        show(if (needsNetwork) FirstStartScreen.NetworkNote else FirstStartScreen.None)
+    }
+
+    fun closeNetworkNote() {
+        if (current.value == FirstStartScreen.NetworkNote) show(FirstStartScreen.None)
     }
 
     private fun tourOrDone(after: TourStep?, facts: FirstStartFacts): FirstStartScreen {

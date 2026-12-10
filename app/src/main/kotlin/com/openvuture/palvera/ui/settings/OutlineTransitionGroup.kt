@@ -24,8 +24,13 @@ internal fun OutlineTransitionRows(context: SettingsContext) {
             context.wallpaper.onAskNotifications()
         },
         onTurnOff = { context.wallpaper.onChange { it.copy(outline = false) } },
+        valueWhenOn = if (context.wallpaper.liveActive) null else stringResource(R.string.wallpaper_outline_waiting),
     )
     if (!wallpaper.outline) return
+    // On but silent was mistaken for a bug (issue #6): the missing step sits right under the row.
+    if (!context.wallpaper.liveActive) {
+        NavigationRow(title = stringResource(R.string.wallpaper_outline_turn_on_live), onClick = context.wallpaper.onLiveWallpaper)
+    }
     PopoutChoice(
         title = stringResource(R.string.wallpaper_outline_the_subject),
         options = OutlineStyle.entries,

@@ -162,14 +162,11 @@ class SubjectSegmenter(private val context: Context) {
         withMaps: Boolean,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ) = withContext(Dispatchers.Default) {
-        // Pruned by picture, not key: other-orientation answers stay valid; old model versions go.
-        val ids = entries.map { it.id }.toSet()
+        // Every answer is made at its picture's own canvas; any other key is an old size, fit or model.
+        val currentKeys = entries.map { entry -> setter.canvasFor(entry.orientation).let { (width, height) -> depthKey(entry, width, height) } }.toSet()
         RUN.withLock {
             directory.listFiles()
-                ?.filter { file ->
-                    val key = keyOf(file)
-                    ANSWER_SUFFIXES.any(file.name::endsWith) && (depthKeyEntryId(key) !in ids || !key.endsWith("_m$MODEL_VERSION"))
-                }
+                ?.filter { file -> ANSWER_SUFFIXES.any(file.name::endsWith) && keyOf(file) !in currentKeys }
                 ?.forEach { it.delete() }
         }
         // Under the lock: MAPS_OUT_OF_MEMORY is only touched there.

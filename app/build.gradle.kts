@@ -23,10 +23,18 @@ android {
         // 26 is the floor for adaptive icons and app shortcuts, both of which a launcher needs.
         minSdk = 26
         targetSdk = 36
-        versionCode = 43
-        versionName = "0.6.0"
+        versionCode = 49
+        versionName = "0.6.1"
         // Each minor step from 0.6 on carries a flower name, A to Z (docs/releasing.md); blank for 0.5.
         buildConfigField("String", "RELEASE_NAME", "\"Azalea\"")
+        // -PpalveraUpdateSource=test asks the server in the local, untracked property palveraTestReleasesUrl (docs/update-check.md).
+        val updateReleasesUrl = when (val source = providers.gradleProperty("palveraUpdateSource").getOrElse("github")) {
+            "github" -> "https://api.github.com/repos/open-vuture/palvera/releases/latest"
+            "test" -> providers.gradleProperty("palveraTestReleasesUrl").orNull
+                ?: error("palveraUpdateSource=test needs palveraTestReleasesUrl in ~/.gradle/gradle.properties")
+            else -> error("palveraUpdateSource must be github or test, not $source")
+        }
+        buildConfigField("String", "UPDATE_RELEASES_URL", "\"$updateReleasesUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

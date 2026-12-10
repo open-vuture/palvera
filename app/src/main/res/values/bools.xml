@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Opaque below Android 12: a translucent window there cannot set the display's orientation. -->
+    <bool name="home_window_translucent">false</bool>
+</resources>

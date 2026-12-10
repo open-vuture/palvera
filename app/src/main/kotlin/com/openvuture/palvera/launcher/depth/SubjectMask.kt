@@ -210,11 +210,6 @@ fun depthKey(entry: WallpaperEntry, width: Int, height: Int): String =
         "m$MODEL_VERSION",
     ).joinToString("_")
 
-/** The picture id a [depthKey] was made for: the key is the id and six fixed fields after it. */
-fun depthKeyEntryId(key: String): String = key.split("_").dropLast(DEPTH_KEY_FIELDS_AFTER_ID).joinToString("_")
-
-private const val DEPTH_KEY_FIELDS_AFTER_ID = 6
-
 /** Bumped whenever the bundled model or the mask arithmetic changes. */
 const val MODEL_VERSION = 5
 

@@ -2,12 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">Palvera</string>
 
-    <!--
-      Shown on the system's own accessibility screen, which is the only place this is ever read.
-      It says what the service does and, just as importantly, what it cannot do: the dialog Android
-      puts in front of it says "full control of your device", and this is the only chance to be
-      specific about which part of that is actually used.
-    -->
+    <!-- The only place to say which part of "full control of your device" the island service uses. -->
     <string name="island_service_summary">Draws the island above the status bar</string>
     <string name="island_service_description">Lets Palvera draw its island - a small capsule at the camera showing what is playing, charging, the next alarm and arriving notifications - above the status bar and on the lock screen. An ordinary app window cannot go there.\n\nIt reads nothing. It is sent no accessibility events, it cannot retrieve the contents of any screen, and it cannot press, type or navigate anything.</string>
 
@@ -594,7 +589,7 @@
     <string name="about_support">Support</string>
     <string name="about_made_by">Palvera is made by OpenVuture with love.\nFree and completely without ads.\nYour support could keep this and other projects going.</string>
     <string name="about_donate">Support</string>
-    <string name="about_shop">Shop</string>
+    <string name="about_website">Website</string>
     <string name="settings_own_accent">Colour</string>
     <string name="about_reset_title">Reset every setting?</string>
     <string name="about_reset_text">Home screens, widgets, fonts, gestures and the rest go back to how Palvera starts. Your wallpapers stay. Export first to keep a copy.</string>
@@ -620,7 +615,9 @@
     <string name="wallpaper_depth_find_again">Find the subject again</string>
     <string name="wallpaper_depth_none_found">None found</string>
     <string name="wallpaper_outline_explain">A new picture first draws the outline of its subject, then the background follows.</string>
-    <string name="wallpaper_outline_needs_live">It needs the live wallpaper.</string>
+    <string name="wallpaper_outline_needs_live">It only plays while Palvera\'s live wallpaper is on. Until then, pictures change without it.</string>
+    <string name="wallpaper_outline_waiting">Waiting</string>
+    <string name="wallpaper_outline_turn_on_live">Turn on the live wallpaper</string>
     <string name="wallpaper_outline_the_background">The background</string>
     <string name="wallpaper_slideshow_explain">Changes the wallpaper by itself.</string>
     <string name="wallpaper_slideshow_explain_at_home">At home: a new picture each time you come back to the home screen.</string>
@@ -657,6 +654,11 @@
     <string name="first_start_contacts_text">Find your contacts the same way you find apps.</string>
     <string name="first_start_notifications_title">Allow notifications</string>
     <string name="first_start_notifications_text">Palvera tells you how far along it is while it prepares your pictures, and when a timer ends.</string>
+    <string name="first_start_network_title">Allow network access</string>
+    <string name="first_start_network_text">Palvera needs it to see whether a new version is out, so it can tell you, and for the weather.</string>
+    <string name="first_start_network_where">Your phone blocks it for Palvera. Look on Palvera\'s page in the settings, or in your firewall or VPN app.</string>
+    <string name="first_start_open_settings">Open settings</string>
+    <string name="network_note_text">From now on Palvera can tell you when a new version is out. For that it needs network access.</string>
     <string name="tour_corner_title">Your apps live here</string>
     <string name="tour_corner_text">Tap the button for your favourite apps, search and settings.</string>
     <string name="tour_swipe_title">Swipe up for all apps</string>
@@ -675,4 +677,23 @@
     <string name="update_note_version">Version %1$s is here.</string>
     <string name="update_note_thanks">Thanks for using Palvera!</string>
     <string name="update_note_whats_new">What\'s new</string>
+    <string name="update_note_support_ask">If you like Palvera, think about supporting it with the button below.</string>
+    <string name="update_note_support">Support</string>
+    <string name="update_available_title">A new version is out</string>
+    <string name="update_available_version">Palvera %1$s is ready to download.</string>
+    <string name="update_available_keeps">Your home screen and settings stay as they are.</string>
+    <string name="update_available_downloaded">Palvera %1$s is downloaded.</string>
+    <string name="update_download_failed">The download stopped. Try again.</string>
+    <string name="update_install_failed">Android could not install it.</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_progress">%1$d %%</string>
+    <string name="update_install">Install</string>
+    <string name="update_try_again">Try again</string>
+    <string name="update_open_page">Download page</string>
+    <string name="update_available_later">Later</string>
+    <string name="update_available_download">Download</string>
+    <string name="about_update_check">Update check</string>
+    <string name="about_update_available">New version available</string>
+    <string name="about_update_check_explain_what">A few times a day Palvera asks GitHub whether a new version is out, and tells you when there is one.</string>
+    <string name="about_update_check_explain_privacy">GitHub sees your IP address for that. Nothing else is sent.</string>
 </resources>

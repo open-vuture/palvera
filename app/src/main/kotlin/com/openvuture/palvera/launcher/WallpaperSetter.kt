@@ -5,7 +5,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Point
 import android.graphics.Rect
+import android.hardware.display.DisplayManager
 import android.util.Log
 import com.openvuture.palvera.data.PixelRect
 import com.openvuture.palvera.data.WallpaperEntry
@@ -15,6 +17,7 @@ import com.openvuture.palvera.data.cropWindow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import android.view.Display
 import android.view.Surface
 import android.view.WindowManager
 
@@ -25,8 +28,13 @@ class WallpaperSetter(private val context: Context) {
 
     /** The display size, not getDesiredMinimumWidth, or the picture is fitted twice. */
     fun canvasSize(): Pair<Int, Int> {
-        val metrics = context.resources.displayMetrics
-        return metrics.widthPixels.coerceAtLeast(1) to metrics.heightPixels.coerceAtLeast(1)
+        val display = (context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).getDisplay(Display.DEFAULT_DISPLAY)
+            ?: return context.resources.displayMetrics.let { it.widthPixels.coerceAtLeast(1) to it.heightPixels.coerceAtLeast(1) }
+        val size = Point()
+        // Up to Android 14 displayMetrics leaves out the navigation bar; the wallpaper covers it (issue #6).
+        @Suppress("DEPRECATION")
+        display.getRealSize(size)
+        return size.x.coerceAtLeast(1) to size.y.coerceAtLeast(1)
     }
 
     /** A landscape picture is fitted to the screen on its side, however the phone is held. */

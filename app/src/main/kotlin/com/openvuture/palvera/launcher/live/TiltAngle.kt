@@ -67,6 +67,13 @@ internal object TiltAngle {
     fun releases(roll: Float, rest: Float, engageDegrees: Float): Boolean =
         lean(roll, rest) < engageDegrees - RELEASE_GAP
 
+    /** A side Android declined stays declined until the display goes there or the hand comes back. */
+    fun stillDeclined(declined: Float?, roll: Float, displayUpright: Float?, engageDegrees: Float): Float? = when {
+        declined == null || displayUpright == null -> declined
+        displayUpright == declined || releases(roll, displayUpright, engageDegrees) -> null
+        else -> declined
+    }
+
     /** Speeds the sensor up before engaging, or the turn's first tenth of a second reads at 60 ms. */
     fun nearsEngage(roll: Float, rest: Float, engageDegrees: Float): Boolean =
         lean(roll, rest) >= engageDegrees * WAKE_SHARE

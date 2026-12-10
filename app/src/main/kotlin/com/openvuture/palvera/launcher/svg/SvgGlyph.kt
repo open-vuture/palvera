@@ -103,11 +103,7 @@ private fun scanTags(svg: String): List<Tag> {
         val open = svg.indexOf('<', at)
         if (open < 0 || open + 1 >= svg.length) break
         when {
-            svg.startsWith("<!--", open) -> {
-                val end = svg.indexOf("-->", open + 4)
-                if (end < 0) break
-                at = end + 3
-            }
+            svg.startsWith("<!--", open) -> at = svg.indexOf("-->", open + 4).takeIf { it >= 0 }?.plus(3) ?: break
             svg[open + 1] == '!' || svg[open + 1] == '?' -> {
                 val end = svg.indexOf('>', open)
                 if (end < 0) break

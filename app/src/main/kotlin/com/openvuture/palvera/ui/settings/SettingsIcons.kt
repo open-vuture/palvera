@@ -10,6 +10,18 @@ import androidx.compose.ui.unit.dp
 
 /** Own line icons: material-icons-extended costs about a megabyte. Black, Icon tints it. */
 internal object SettingsIcons {
+    /** Lucide's coffee: Support, a coffee for the maker. */
+    val Coffee by lazy {
+        line("Coffee", "M10,2 v2", "M14,2 v2", "M6,2 v2",
+            "M16,8 a1,1 0 0 1 1,1 v8 a4,4 0 0 1 -4,4 H7 a4,4 0 0 1 -4,-4 V9 a1,1 0 0 1 1,-1 h14 a4,4 0 1 1 0,8 h-1")
+    }
+    /** Lucide's file-text: the changelog. */
+    val Changelog by lazy {
+        line("Changelog", "M15,2 H6 a2,2 0 0 0 -2,2 v16 a2,2 0 0 0 2,2 h12 a2,2 0 0 0 2,-2 V7 Z", "M14,2 v4 a2,2 0 0 0 2,2 h4",
+            "M10,9 H8", "M16,13 H8", "M16,17 H8")
+    }
+    /** Lucide's x: closes a card. */
+    val Close by lazy { line("Close", "M18,6 L6,18", "M6,6 L18,18") }
     /** A file going up into a tray: "bring your own" for the button's glyph. */
     val Upload by lazy { line("Upload", "M12,15 V4", "M8,8 l4,-4 l4,4", "M4,15 v4 a1,1 0 0 0 1,1 h14 a1,1 0 0 0 1,-1 v-4") }
     /** A bin: deleting an uploaded font or a wallpaper. */

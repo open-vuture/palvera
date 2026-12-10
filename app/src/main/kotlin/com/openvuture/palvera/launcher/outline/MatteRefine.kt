@@ -4,8 +4,7 @@ import com.openvuture.palvera.launcher.depth.GuideMeans
 import kotlin.math.max
 import kotlin.math.min
 
-// Ported from Velumeron's assets/scripts/subject-map.py (`refine_matte`), after WallpaperFx by
-// Diego Malagrida (pocket-dots, GPL-3.0).
+// Ported from Velumeron's assets/scripts/subject-map.py (`refine_matte`), after WallpaperFx by Diego Malagrida (pocket-dots, GPL-3.0).
 /** Guided filter (He, Sun, Tang 2010) snaps the 320-cell U²-Net matte to the picture's edges. */
 object MatteRefine {
 

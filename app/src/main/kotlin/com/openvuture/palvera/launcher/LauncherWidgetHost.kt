@@ -112,6 +112,12 @@ class LauncherWidgetHost(context: Context) {
         false
     }
 
+    /** Horizontal and vertical padding the host view puts around the provider's own layout, in px. */
+    fun innerPaddingPx(info: AppWidgetProviderInfo): Pair<Int, Int> {
+        val padding = AppWidgetHostView.getDefaultPaddingForWidget(appContext, info.provider, null)
+        return (padding.left + padding.right) to (padding.top + padding.bottom)
+    }
+
     /** Inflated against an activity context so click handlers and theme resolve; null when unbound. */
     fun createView(activityContext: Context, appWidgetId: Int): AppWidgetHostView? {
         val info = infoFor(appWidgetId) ?: return null

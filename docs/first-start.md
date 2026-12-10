@@ -25,7 +25,7 @@ defaults) and goes straight to the tour. A question is sent once: a
 second tap while Android is asking does nothing, and an answer that arrives for a card the flow has
 already left (the process was restarted meanwhile) moves nothing. A question already answered
 (Palvera already holds the home role, the live wallpaper is already Palvera's, contacts already
-allowed, notifications already allowed or not needed) is left out and not counted in "1 of 3".
+allowed, notifications already allowed or not needed, network not taken away) is left out and not counted in "1 of 3".
 
 | Card | What it asks |
 |---|---|
@@ -36,6 +36,7 @@ allowed, notifications already allowed or not needed) is left out and not counte
 | Wallpaper engine | Android's live wallpaper preview with Palvera's service chosen |
 | Contacts | `READ_CONTACTS`; the answer also sets "Search contacts" |
 | Notifications | `POST_NOTIFICATIONS` (Android 13+, left out below): the progress while pictures are prepared, and the timer's end |
+| Network | Only where the system denies Palvera the network (`launcher/NetworkAccess.kt`): a revoked `INTERNET` (GrapheneOS's Network toggle) or a firewall rule against Palvera. GrapheneOS answers `checkSelfPermission` with granted even when the toggle is off, so Palvera reads the `REQUESTED_PERMISSION_GRANTED` flag of its own package info (verified on a Pixel 8 Pro with GrapheneOS: 3 with the toggle on, 1 with it off). A firewall rule leaves the permission alone; Android reports the app's own active network as `BLOCKED` instead. Verified on the API 35 emulator with the OEM deny chain (`cmd connectivity set-package-networking-enabled false`); the per-app switches of Samsung, Xiaomi and others are not verified on a device and may use another mechanism. A firewall rule is only noticed while a network is connected, and not when it covers only the transport not in use. An always-on VPN that blocks traffic while it is down reports `BLOCKED` too, so the text names a firewall or VPN app beside Palvera's page. Facts are read once the activity is resumed, so background limits (data saver, standby) do not count. Open settings goes to Palvera's app page, since no dialog exists for it. Without it neither the update check nor the weather reaches the internet |
 
 The three choices are always shown and not counted in "1 of 3"; a pick is written on Next (only when it
 changed), and Back, the card's or the system's, goes to the card before. Everything else is left to settings (user, 2026-12-02).
@@ -50,5 +51,19 @@ A tap on the lit corner button counts as Next. Skip tour and Done end the first 
 
 ## Update note
 
-"Palvera got an update" with the version and a thank-you, and
-What's new, which opens the release page on GitHub. Closing it records the version as seen.
+"Palvera got an update" with the version, a thank-you and a line asking to support the project.
+A round X in the card's top corner closes it; below the text stand Support (coffee cup, Ko-fi)
+and What's new (page icon, the changelog page on openvuture.com) side by side in equal halves. When the
+labels do not fit (a large font), they stack at full width, the main one on top (`EqualCells` in
+`ui/components/Popout.kt`).
+Any of them records the version as seen.
+
+## Network note
+
+Someone past the first start never sees the Network setup card. So when the update note closes
+(any of its buttons) and the system denies Palvera the network (as for the Network card), one
+more card follows: "Allow network access", saying that from now on Palvera can tell about new
+versions and needs the network for that, with Not now and Open settings (Palvera's app page). It
+is shown after every update while the network stays denied and the update check is on. It is not
+saved as progress: if the process dies while What's new or Support has the browser open, the
+note waits for the next update.

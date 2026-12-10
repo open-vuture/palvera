@@ -113,4 +113,14 @@ class FirstStartFlowTest {
         assertEquals(TourStep.Alphabet, nextTourStep(TourStep.HoldToEdit, facts))
         assertNull(nextTourStep(TourStep.Gestures, facts))
     }
+
+    @Test
+    fun `without network access the last question asks for it`() {
+        val noNetwork = nothingDone.copy(hasNetwork = false)
+        val screen = firstScreenOnStart(neverRan, isFreshInstall = true, versionCode = 20, facts = noNetwork) as FirstStartScreen.Setup
+
+        assertEquals(SetupStep.Network, screen.permissionSteps.last())
+        assertEquals(SetupStep.Network, nextSetupStep(SetupStep.Notifications, noNetwork))
+        assertNull(nextSetupStep(SetupStep.Notifications, nothingDone))
+    }
 }

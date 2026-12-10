@@ -102,6 +102,10 @@ import com.openvuture.palvera.ui.widgets.LocalInfoWidgetActions
 import com.openvuture.palvera.ui.widgets.LocalWidgetAction
 import com.openvuture.palvera.ui.home.perform
 import com.openvuture.palvera.ui.onboarding.FirstStartLayer
+import com.openvuture.palvera.ui.onboarding.FirstStartScreen
+import com.openvuture.palvera.ui.onboarding.UpdateAvailableNote
+import com.openvuture.palvera.ui.UpdateStep
+import com.openvuture.palvera.launcher.update.UpdateInstallReceiver
 import com.openvuture.palvera.ui.onboarding.TourScene
 import com.openvuture.palvera.ui.widgets.LocalWidgetSettings
 import kotlinx.coroutines.Dispatchers
@@ -164,6 +168,10 @@ class HomeActivity : ComponentActivity() {
         // Palvera's live wallpaper is turned on and off in the system's picker, so it is re-read here.
         viewModel.wallpaper.refreshLiveActive()
         firstStartLaunchers.onLauncherStarted()
+        // Not before the first start is through: nothing goes out before the user has seen Palvera.
+        if (viewModel.firstStart.isDecided.value && viewModel.firstStart.screen.value == FirstStartScreen.None) {
+            viewModel.update.onHomeVisible()
+        }
         viewModel.wallpaper.onOrientationChanged()
         viewModel.depth.onHomeVisible()
         viewModel.info.onHomeVisible()
@@ -222,6 +230,8 @@ class HomeActivity : ComponentActivity() {
             val depth by viewModel.depth.state.collectAsStateWithLifecycle()
             val depthOnScreen by viewModel.depth.onScreen.collectAsStateWithLifecycle()
             val transferRunning by viewModel.transfer.running.collectAsStateWithLifecycle()
+            val isUpdateCheckOn by viewModel.update.isEnabled.collectAsStateWithLifecycle()
+            val newestVersion by viewModel.update.newest.collectAsStateWithLifecycle()
             val query by viewModel.query.collectAsStateWithLifecycle()
             val results by viewModel.searchResults.collectAsStateWithLifecycle()
             val message by viewModel.message.collectAsStateWithLifecycle()
@@ -543,9 +553,16 @@ class HomeActivity : ComponentActivity() {
                                         onImport = { uri -> viewModel.transfer.import(uri, ::restartWithImportedSettings) },
                                         onReset = viewModel.transfer::reset,
                                         onDonate = { externalScreens.openWebPage(DONATE_URL) },
-                                        onOpenShop = { externalScreens.openWebPage(SHOP_URL) },
                                         onOpenWebsite = { externalScreens.openWebPage(OPENVUTURE_URL) },
                                         onStartOnboarding = firstStartLaunchers::startAgain,
+                                        isUpdateCheckOn = isUpdateCheckOn,
+                                        onUpdateCheck = viewModel.update::setEnabled,
+                                        newerVersion = newestVersion,
+                                        onShowUpdate = {
+                                            viewModel.update.showAgain()
+                                            // The card shows only on the bare home screen.
+                                            viewModel.showOverlay(Overlay.None)
+                                        },
                                     ),
                                 ),
                                 appearanceKey = appearanceKey,
@@ -712,6 +729,11 @@ class HomeActivity : ComponentActivity() {
 
                     // Over everything, settings included: the tour can be asked for from there.
                     val firstStart by viewModel.firstStart.screen.collectAsStateWithLifecycle()
+                    // On a cold start the screen is chosen after onStart, and after an update the note comes first.
+                    val isFirstStartDecided by viewModel.firstStart.isDecided.collectAsStateWithLifecycle()
+                    LaunchedEffect(firstStart, isFirstStartDecided) {
+                        if (isFirstStartDecided && firstStart == FirstStartScreen.None) viewModel.update.onHomeVisible()
+                    }
                     FirstStartLayer(
                         screen = firstStart,
                         setup = firstStartLaunchers.setup,
@@ -722,8 +744,37 @@ class HomeActivity : ComponentActivity() {
                             previewDrawer = drawer::dragTo,
                         ),
                         tour = firstStartLaunchers.tour,
-                        update = remember { firstStartLaunchers.updateNote(externalScreens::openWebPage) },
+                        update = remember { firstStartLaunchers.updateNote(externalScreens::openWebPage, DONATE_URL) },
                     )
+                    // Only on the bare home screen: never over the first start, settings or the drawer.
+                    val newerVersion by viewModel.update.available.collectAsStateWithLifecycle()
+                    val updateStep by viewModel.update.step.collectAsStateWithLifecycle()
+                    // Collected only while started: Android blocks an install dialog opened from the background.
+                    val installConfirmation by UpdateInstallReceiver.confirmation.collectAsStateWithLifecycle()
+                    LaunchedEffect(installConfirmation) {
+                        if (installConfirmation != null) UpdateInstallReceiver.takeConfirmation()?.let(::startActivity)
+                    }
+                    newerVersion?.takeIf { firstStart == FirstStartScreen.None && overlay == Overlay.None }?.let { version ->
+                        val isDownloading = updateStep is UpdateStep.Downloading
+                        BackHandler(onBack = if (isDownloading) viewModel.update::cancelDownload else viewModel.update::later)
+                        UpdateAvailableNote(
+                            versionName = version,
+                            step = updateStep,
+                            canDownload = viewModel.update.canDownload,
+                            onLater = viewModel.update::later,
+                            onCancel = viewModel.update::cancelDownload,
+                            onDownload = viewModel.update::download,
+                            onInstall = {
+                                // Left unanswered, Android's dialog waits in the background; Install brings it back.
+                                val waiting = UpdateInstallReceiver.lastConfirmation
+                                if (updateStep is UpdateStep.Installing && waiting != null) startActivity(waiting) else viewModel.update.install()
+                            },
+                            onOpenPage = {
+                                viewModel.update.later()
+                                externalScreens.openWebPage(DOWNLOAD_URL)
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -735,7 +786,7 @@ class HomeActivity : ComponentActivity() {
 
         private const val DONATE_URL = "https://ko-fi.com/openvuture"
         private const val OPENVUTURE_URL = "https://openvuture.com/en/"
-        private const val SHOP_URL = "https://openvuture.com/en/shop/"
+        private const val DOWNLOAD_URL = "https://openvuture.com/en/projects/palvera/download/"
     }
 }
 

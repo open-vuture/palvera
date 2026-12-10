@@ -3,7 +3,7 @@ package com.openvuture.palvera.ui.onboarding
 import com.openvuture.palvera.data.FirstStartRecord
 
 /** Setup cards in order: welcome, three shaping choices, then one per Android permission. */
-enum class SetupStep { Welcome, Theme, Icons, Hand, HomeRole, LiveWallpaper, Contacts, Notifications }
+enum class SetupStep { Welcome, Theme, Icons, Hand, HomeRole, LiveWallpaper, Contacts, Notifications, Network }
 
 enum class TourStep { CornerButton, SwipeUp, HoldToEdit, Alphabet, Gestures }
 
@@ -17,6 +17,10 @@ data class FirstStartFacts(
     /** On, the alphabet card explains the strip; off, it offers to turn it on. */
     val isAlphabetOn: Boolean,
     val hasCornerButton: Boolean,
+    /** False only where the system lets the user take it away (GrapheneOS); without it no update is ever announced. */
+    val hasNetwork: Boolean = true,
+    /** Off in About: the note after an update has nothing to promise. */
+    val isUpdateCheckOn: Boolean = true,
 )
 
 sealed interface FirstStartScreen {
@@ -28,6 +32,9 @@ sealed interface FirstStartScreen {
     data class Tour(val step: TourStep) : FirstStartScreen
 
     data object UpdateNote : FirstStartScreen
+
+    /** After the update note, for someone past the first start whose phone denies Palvera the network. */
+    data object NetworkNote : FirstStartScreen
 }
 
 /** Fresh install gets setup; an update from a build without first start gets the update note. */
@@ -88,7 +95,8 @@ fun SetupStep.isChoice() = this == SetupStep.Theme || this == SetupStep.Icons ||
 
 /** Only the cards that ask Android count towards "1 of 3"; a choice is not a question to Android. */
 private fun SetupStep.isAsking() =
-    this == SetupStep.HomeRole || this == SetupStep.LiveWallpaper || this == SetupStep.Contacts || this == SetupStep.Notifications
+    this == SetupStep.HomeRole || this == SetupStep.LiveWallpaper || this == SetupStep.Contacts || this == SetupStep.Notifications ||
+        this == SetupStep.Network
 
 private fun SetupStep.isDone(facts: FirstStartFacts) = when (this) {
     SetupStep.Welcome, SetupStep.Theme, SetupStep.Icons, SetupStep.Hand -> false // always shown
@@ -96,6 +104,7 @@ private fun SetupStep.isDone(facts: FirstStartFacts) = when (this) {
     SetupStep.LiveWallpaper -> facts.isLiveWallpaperOn
     SetupStep.Contacts -> facts.hasContactsAccess
     SetupStep.Notifications -> facts.canNotify
+    SetupStep.Network -> facts.hasNetwork
 }
 
 private fun TourStep.isSkipped(facts: FirstStartFacts) = when (this) {

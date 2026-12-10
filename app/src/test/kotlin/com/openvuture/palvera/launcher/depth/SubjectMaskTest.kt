@@ -18,11 +18,6 @@ class SubjectMaskTest {
     }
 
     @Test
-    fun `a depth key gives back its picture id, underscores and all`() {
-        assertEquals("pic_2026_a", depthKeyEntryId(depthKey(WallpaperEntry("pic_2026_a"), 1344, 2992)))
-    }
-
-    @Test
     fun `a stored mask reads back within one step of what was stored`() {
         val values = FloatArray(16) { it / 15f }
         val restored = SubjectMask.decode(SubjectMask(4, values).encode())!!

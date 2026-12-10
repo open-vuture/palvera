@@ -5,13 +5,16 @@ import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import com.openvuture.palvera.launcher.AppListEntry
+import com.openvuture.palvera.launcher.NetworkAccess
 import com.openvuture.palvera.launcher.canPostNotifications
 import com.openvuture.palvera.ui.Overlay
 import com.openvuture.palvera.ui.PalveraViewModel
@@ -51,6 +54,8 @@ class FirstStartLaunchers(
     fun onLauncherStarted() {
         activity.lifecycleScope.launch {
             viewModel().uiState.first { !it.loading }
+            // Before resumed, background limits (data saver, standby) can still report the network as blocked.
+            activity.withResumed {}
             flow.onLauncherStarted(isFreshInstall(), facts())
         }
     }
@@ -62,6 +67,8 @@ class FirstStartLaunchers(
         onRequestHomeRole = { if (flow.startAsking()) ask(homeRoleIntent()) },
         onTurnOnLiveWallpaper = { if (flow.startAsking()) ask(viewModel().wallpaper.liveWallpaperIntent()) },
         onAllowContacts = { if (flow.startAsking()) askedContacts.launch(Manifest.permission.READ_CONTACTS) },
+        // No dialog exists for it: the switch is on Palvera's page in the system settings.
+        onAllowNetwork = { if (flow.startAsking()) ask(appDetailsIntent()) },
         onAllowNotifications = {
             // The card only shows on Android 13 and up, where the permission exists.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && flow.startAsking()) {
@@ -110,12 +117,21 @@ class FirstStartLaunchers(
         onDone = { flow.finish() },
     )
 
-    fun updateNote(onOpenPage: (String) -> Unit) = UpdateNoteActions(
+    fun updateNote(onOpenPage: (String) -> Unit, supportUrl: String) = UpdateNoteActions(
         versionName = BuildConfig.VERSION_NAME,
-        onClose = { flow.closeUpdateNote() },
+        onClose = { flow.closeUpdateNote(facts()) },
         onWhatsNew = {
-            flow.closeUpdateNote()
-            onOpenPage(RELEASES_URL)
+            flow.closeUpdateNote(facts())
+            onOpenPage(CHANGELOG_URL)
+        },
+        onSupport = {
+            flow.closeUpdateNote(facts())
+            onOpenPage(supportUrl)
+        },
+        onNetworkNotNow = { flow.closeNetworkNote() },
+        onNetworkSettings = {
+            flow.closeNetworkNote()
+            ask(appDetailsIntent())
         },
     )
 
@@ -131,6 +147,8 @@ class FirstStartLaunchers(
             isLiveWallpaperOn = viewModel().wallpaper.liveActive.value,
             hasContactsAccess = viewModel().hasContactPermission(),
             canNotify = canPostNotifications(activity),
+            hasNetwork = !NetworkAccess.isBlocked(activity),
+            isUpdateCheckOn = viewModel().update.isEnabled.value,
             isAlphabetOn = settings.alphabet.enabled,
             hasCornerButton = !settings.menu.hideButton,
         )
@@ -156,6 +174,9 @@ class FirstStartLaunchers(
         return Intent(Settings.ACTION_HOME_SETTINGS)
     }
 
+    private fun appDetailsIntent() =
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null))
+
     private fun ask(intent: Intent) {
         try {
             askedAndroid.launch(intent)
@@ -177,6 +198,6 @@ class FirstStartLaunchers(
 
     private companion object {
         const val TAG = "FirstStart"
-        const val RELEASES_URL = "https://github.com/open-vuture/palvera/releases"
+        const val CHANGELOG_URL = "https://openvuture.com/en/projects/palvera/changelog/"
     }
 }

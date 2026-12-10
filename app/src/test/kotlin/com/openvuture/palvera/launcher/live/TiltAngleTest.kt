@@ -155,4 +155,24 @@ class TiltAngleTest {
         assertEquals(1f, TiltAngle.paintingSwap(0.75f), 0.0001f)
         assertEquals(1f, TiltAngle.paintingSwap(1f), 0.0001f)
     }
+
+    @Test
+    fun `a declined side stays declined while the phone is held there`() {
+        assertEquals(90f, TiltAngle.stillDeclined(declined = 90f, roll = 88f, displayUpright = 0f, engageDegrees = 50f))
+    }
+
+    @Test
+    fun `a declined side clears once the hand comes back upright`() {
+        assertNull(TiltAngle.stillDeclined(declined = 90f, roll = 10f, displayUpright = 0f, engageDegrees = 50f))
+    }
+
+    @Test
+    fun `a declined side clears when the display switches there after all`() {
+        assertNull(TiltAngle.stillDeclined(declined = 90f, roll = 88f, displayUpright = 90f, engageDegrees = 50f))
+    }
+
+    @Test
+    fun `nothing declined stays nothing declined`() {
+        assertNull(TiltAngle.stillDeclined(declined = null, roll = 88f, displayUpright = 0f, engageDegrees = 50f))
+    }
 }

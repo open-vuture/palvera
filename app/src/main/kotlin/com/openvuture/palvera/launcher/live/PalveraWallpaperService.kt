@@ -2,6 +2,7 @@ package com.openvuture.palvera.launcher.live
 
 import android.app.WallpaperColors
 import android.graphics.Bitmap
+import android.graphics.Point
 import android.media.MediaPlayer
 import android.os.Build
 import android.os.Handler
@@ -81,6 +82,7 @@ class PalveraWallpaperService : WallpaperService() {
             override fun isPreview(): Boolean = isPreview
             override fun surfaceSize(): Pair<Int, Int>? = surfaceSize.value?.let { it.width to it.height }
             override fun displayRotation(): Int? = currentDisplayRotation()
+            override fun isNaturallyPortrait(): Boolean? = displayNaturallyPortrait()
         })
 
         /** The outline's fragment shader, read once per engine; null leaves every change a plain cut. */
@@ -164,6 +166,22 @@ class PalveraWallpaperService : WallpaperService() {
                 @Suppress("DEPRECATION")
                 (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.rotation
             }
+
+        private fun displayNaturallyPortrait(): Boolean? {
+            val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                displayContext?.display
+            } else {
+                @Suppress("DEPRECATION")
+                (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay
+            } ?: return null
+            // Two reads, not one snapshot: a switch between them would pair a new size with an old rotation.
+            val size = Point()
+            val rotation = display.rotation
+            @Suppress("DEPRECATION") // WindowMetrics has no rotation.
+            display.getRealSize(size)
+            if (display.rotation != rotation) return null
+            return DisplayUpright.isNaturallyPortrait(size.x, size.y, rotation)
+        }
 
         override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) {
             super.onSurfaceRedrawNeeded(holder)

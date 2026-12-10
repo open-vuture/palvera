@@ -24,12 +24,13 @@ fun FeatureRow(
     onTurnOn: () -> Unit,
     onTurnOff: (() -> Unit)?,
     badge: String? = null,
+    valueWhenOn: String? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
 
     NavigationRow(
         title = title,
-        value = stringResource(if (isOn) R.string.common_on else R.string.common_off),
+        value = if (isOn) valueWhenOn ?: stringResource(R.string.common_on) else stringResource(R.string.common_off),
         onClick = { open = true },
         badge = badge,
     )

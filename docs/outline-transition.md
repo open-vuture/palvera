@@ -8,6 +8,9 @@ it and turns it on, and once it is on "The subject" (Random, Pen, Cut-out, Ink, 
 background" (Random, Outward, Clock hand, Iris, Sweep, Dissolve) appear as rows under it.
 Random picks anew for every change.
 
+While the outline is on and Palvera's live wallpaper is off, the row reads "Waiting" instead of
+"On", and a row "Turn on the live wallpaper" right under it opens the system's chooser.
+
 ## When it runs
 
 All of these must hold, otherwise the change is a plain cut (`outlineBlocker` in
@@ -18,7 +21,10 @@ All of these must hold, otherwise the change is a plain cut (`outlineBlocker` in
 - The pictures differ (the depth effect itself may be off).
 - An outgoing video has drawn at least one frame.
 - Somebody is looking (the engine is visible).
-- The new picture's maps exist and their shape matches the surface.
+- The new picture's maps exist and their shape matches the surface. Maps are built at the
+  display's real size (`WallpaperSetter.canvasSize`), navigation bar included; built at
+  `displayMetrics` they missed the surface by the bar's height on Android 14 and older with
+  navigation buttons, and every change was a cut.
 - The context is GLES 3. Without it `WallpaperGl` falls back to ES 2 and every change is a cut; it
   also falls back when the driver gives an ES 3 context but refuses it a window surface.
 

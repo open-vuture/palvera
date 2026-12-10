@@ -1,6 +1,12 @@
 package com.openvuture.palvera.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -106,7 +112,7 @@ fun PopoutCard(
                 Box(modifier = Modifier.weight(1f, fill = false)) {
                     ProvideTextStyle(MaterialTheme.typography.bodyLarge) { text() }
                 }
-                EqualCells {
+                EqualCells(stackWhenTight = true) {
                     dismissButton?.invoke()
                     confirmButton()
                 }
@@ -168,18 +174,19 @@ private fun SideBySideCard(
 
 /** The popout's main action: the accent fill. */
 @Composable
-fun PopoutButton(label: String, onClick: () -> Unit, enabled: Boolean = true) {
+fun PopoutButton(label: String, onClick: () -> Unit, enabled: Boolean = true, icon: ImageVector? = null) {
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = MaterialTheme.shapes.small,
         modifier = Modifier.heightIn(min = GridMetrics.controlHeight),
-    ) { Text(label) }
+        contentPadding = buttonPadding(icon),
+    ) { ButtonLabel(label, icon) }
 }
 
 /** Cancel and every other action that is not the main one: a well, never a bare word. */
 @Composable
-fun PopoutSecondaryButton(label: String, onClick: () -> Unit, enabled: Boolean = true) {
+fun PopoutSecondaryButton(label: String, onClick: () -> Unit, enabled: Boolean = true, icon: ImageVector? = null) {
     Button(
         onClick = onClick,
         enabled = enabled,
@@ -189,17 +196,44 @@ fun PopoutSecondaryButton(label: String, onClick: () -> Unit, enabled: Boolean =
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
         modifier = Modifier.heightIn(min = GridMetrics.controlHeight),
-    ) { Text(label) }
+        contentPadding = buttonPadding(icon),
+    ) { ButtonLabel(label, icon) }
+}
+
+/** An icon takes room from the label; less side padding keeps two such buttons side by side on a narrow phone. */
+private fun buttonPadding(icon: ImageVector?) =
+    if (icon == null) ButtonDefaults.ContentPadding else ButtonDefaults.ButtonWithIconContentPadding
+
+@Composable
+private fun ButtonLabel(label: String, icon: ImageVector?) {
+    if (icon != null) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(BUTTON_ICON_SIZE))
+        Spacer(Modifier.width(Palvera.space.sm))
+    }
+    Text(label)
 }
 
 /** Its children side by side in equal widths across the whole row; none means no row. */
 @Composable
-private fun EqualCells(content: @Composable () -> Unit) {
+private fun EqualCells(stackWhenTight: Boolean = false, content: @Composable () -> Unit) {
     val gapDp = Palvera.space.sm
     Layout(content = content, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
         if (measurables.isEmpty()) return@Layout layout(0, 0) {}
         val gap = gapDp.roundToPx()
         val cell = (constraints.maxWidth - gap * (measurables.size - 1)) / measurables.size
+        // A label that would wrap in its cell: the buttons stack at full width, the main one on top.
+        if (stackWhenTight && measurables.any { it.maxIntrinsicWidth(Constraints.Infinity) > cell }) {
+            val full = constraints.copy(minWidth = constraints.maxWidth, minHeight = 0)
+            val stacked = measurables.reversed().map { it.measure(full) }
+            val height = stacked.sumOf { it.height } + gap * (stacked.size - 1)
+            return@Layout layout(constraints.maxWidth, height) {
+                var y = 0
+                stacked.forEach { placeable ->
+                    placeable.place(0, y)
+                    y += placeable.height + gap
+                }
+            }
+        }
         val placeables = measurables.map { it.measure(constraints.copy(minWidth = cell, maxWidth = cell, minHeight = 0)) }
         val height = placeables.maxOf { it.height }
         layout(constraints.maxWidth, height) {
@@ -207,6 +241,8 @@ private fun EqualCells(content: @Composable () -> Unit) {
         }
     }
 }
+
+private val BUTTON_ICON_SIZE = 18.dp
 
 /** About a phone held upright: wider, a row of choices only stretches the eye's way across. */
 private val MAX_WIDTH = 560.dp

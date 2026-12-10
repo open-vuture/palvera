@@ -39,6 +39,9 @@ internal class TurnTransition(context: Context, private val handler: Handler, pr
         /** The display's `Surface.ROTATION_*`, or null when it cannot be read. */
         fun displayRotation(): Int?
 
+        /** Read from the display alone: the surface's size lags its rotation mid-switch. */
+        fun isNaturallyPortrait(): Boolean?
+
         /** The system's wallpaper preview: it never turns, and never speaks for the home screen's engine. */
         fun isPreview(): Boolean
     }
@@ -84,6 +87,9 @@ internal class TurnTransition(context: Context, private val handler: Handler, pr
 
     /** Since when the picture has rested at a side the display has not switched to; 0 when not. */
     private var awaitingSwitchSinceMs = 0L
+
+    /** A side Android would not switch to: no turn engages towards it until the hand comes back. */
+    private var declinedSide: Float? = null
 
     /** The engaged turn has gone far enough to finish into the side once the hand slows. */
     private var committed = false
@@ -181,6 +187,7 @@ internal class TurnTransition(context: Context, private val handler: Handler, pr
             surfaceLandscape = landscape
             shapeChangedMs = SystemClock.uptimeMillis()
         }
+        if (!turning && host.isNaturallyPortrait()?.let { it != naturallyPortrait } == true) update()
         if (listeningDelay != null) requestFrame()
     }
 
@@ -231,7 +238,9 @@ internal class TurnTransition(context: Context, private val handler: Handler, pr
             returnIfNoSwitch(displayUpright)
             // With an overlay open the picture is not turned level: the overlay fades aside instead.
             followSheetLean(roll, displayUpright ?: resting, sheetOpen)
+            declinedSide = TiltAngle.stillDeclined(declinedSide, roll, displayUpright, engageDegrees)
             if (sheetOpen || finishing || !TiltAngle.engages(roll, resting, engageDegrees)) return
+            if (TiltAngle.towards(roll, resting) == declinedSide) return
             engaged = true
             towards = TiltAngle.towards(roll, resting)
             handPeakSpeed = 0f
@@ -346,6 +355,7 @@ internal class TurnTransition(context: Context, private val handler: Handler, pr
         if (now - awaitingSwitchSinceMs < SWITCH_WAIT_MS) return
         awaitingSwitchSinceMs = 0L
         Log.i(TAG, "turn: display stayed at ${displayUpright?.toInt()}°, picture turns back")
+        declinedSide = rest
         displayUpright?.let(::finishInto)
         requestFrame()
     }
@@ -434,7 +444,8 @@ internal class TurnTransition(context: Context, private val handler: Handler, pr
     private fun update() {
         if (host.isPreview()) return
         val autoRotate = Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1
-        if (!turning) naturallyPortrait = host.surfaceSize()?.let { (width, height) -> DisplayUpright.isNaturallyPortrait(width, height, host.displayRotation()) } ?: false
+        // An unreadable display keeps the last answer: false would silence a portrait phone.
+        if (!turning) host.isNaturallyPortrait()?.let { naturallyPortrait = it }
         val canTurn = ready && autoRotate && gravity != null && naturallyPortrait
         // Told whether hidden or not: the launcher picks its rotation animation before it shows.
         TurnAngle.publishAvailable(canTurn)
@@ -478,6 +489,7 @@ internal class TurnTransition(context: Context, private val handler: Handler, pr
         finishing = false
         glideFrom = null
         lastUpright = null
+        declinedSide = null
         sheetLeanDeclined = false
         setSheetLeaving(false)
         TurnAngle.publishAndroidDecides(false)

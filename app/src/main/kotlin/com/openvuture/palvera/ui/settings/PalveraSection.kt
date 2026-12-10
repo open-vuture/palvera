@@ -47,7 +47,21 @@ fun LazyListScope.palveraSection(context: SettingsContext) {
             } else {
                 stringResource(R.string.about_version_named, about.version, about.releaseName)
             }
-            ValueRow(title = stringResource(R.string.app_name), value = version)
+            // The same row as every other, without chevron and tap: it only reports.
+            NavigationRow(stringResource(R.string.app_name), value = version, trailing = {}, onClick = null)
+            about.newerVersion?.let { newer ->
+                NavigationRow(stringResource(R.string.about_update_available), value = newer, onClick = about.onShowUpdate)
+            }
+            FeatureRow(
+                title = stringResource(R.string.about_update_check),
+                explanation = listOf(
+                    stringResource(R.string.about_update_check_explain_what),
+                    stringResource(R.string.about_update_check_explain_privacy),
+                ),
+                isOn = about.isUpdateCheckOn,
+                onTurnOn = { about.onUpdateCheck(true) },
+                onTurnOff = { about.onUpdateCheck(false) },
+            )
             NavigationRow(stringResource(R.string.onboarding_start_again), onClick = about.onStartOnboarding)
         }
     }
@@ -112,7 +126,7 @@ fun LazyListScope.palveraSection(context: SettingsContext) {
                 // Two equal ways to help, side by side as two halves of the card's width.
                 Row(horizontalArrangement = Arrangement.spacedBy(Palvera.space.sm)) {
                     SupportButton(stringResource(R.string.about_donate), about.onDonate, Modifier.weight(1f))
-                    SupportButton(stringResource(R.string.about_shop), about.onOpenShop, Modifier.weight(1f))
+                    SupportButton(stringResource(R.string.about_website), about.onOpenWebsite, Modifier.weight(1f))
                 }
             }
         }
@@ -138,20 +152,6 @@ private fun SupportButton(label: String, onClick: () -> Unit, modifier: Modifier
 }
 
 @Composable
-private fun ValueRow(title: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = GridMetrics.minimumTouchTarget)
-            .padding(horizontal = Palvera.space.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
 private fun ResetDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     PopoutDialog(
         onDismissRequest = onDismiss,
@@ -173,9 +173,13 @@ class AboutSetup(
     val onImport: (Uri) -> Unit,
     val onReset: () -> Unit,
     val onDonate: () -> Unit,
-    val onOpenShop: () -> Unit,
     val onOpenWebsite: () -> Unit,
     val onStartOnboarding: () -> Unit,
+    val isUpdateCheckOn: Boolean,
+    val onUpdateCheck: (Boolean) -> Unit,
+    /** Newer than the installed version, or null; its row opens the update card. */
+    val newerVersion: String?,
+    val onShowUpdate: () -> Unit,
 )
 
 /** A ZIP since format version 2: the settings with every wallpaper and font (see docs/settings-backup.md). */

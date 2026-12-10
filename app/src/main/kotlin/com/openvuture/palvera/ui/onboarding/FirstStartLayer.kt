@@ -3,8 +3,15 @@ package com.openvuture.palvera.ui.onboarding
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 
-/** What the update note does: close it, or open the release page. */
-class UpdateNoteActions(val versionName: String, val onClose: () -> Unit, val onWhatsNew: () -> Unit)
+/** What the update note does: close it, or open the changelog or support page; then the network note, if needed. */
+class UpdateNoteActions(
+    val versionName: String,
+    val onClose: () -> Unit,
+    val onWhatsNew: () -> Unit,
+    val onSupport: () -> Unit,
+    val onNetworkNotNow: () -> Unit,
+    val onNetworkSettings: () -> Unit,
+)
 
 /** Back does nothing while a card is up, or the setup would be left half-asked. */
 @Composable
@@ -23,6 +30,7 @@ fun FirstStartLayer(
         FirstStartScreen.None -> Unit
         is FirstStartScreen.Setup -> FirstStartSetup(screen, setup)
         is FirstStartScreen.Tour -> FirstStartTour(screen.step, scene, tour)
-        FirstStartScreen.UpdateNote -> UpdateNote(update.versionName, update.onClose, update.onWhatsNew)
+        FirstStartScreen.UpdateNote -> UpdateNote(update.versionName, update.onClose, update.onWhatsNew, update.onSupport)
+        FirstStartScreen.NetworkNote -> NetworkNote(update.onNetworkNotNow, update.onNetworkSettings)
     }
 }

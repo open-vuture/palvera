@@ -1,16 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <lint>
 
-    <!--
-      ObsoleteSdkInt argues that with minSdk 26 the -v26 qualifier is redundant and the
-      folder should be plain mipmap-anydpi. Following that advice breaks the build:
-
-        AAPT: error: resource mipmap/ic_launcher not found
-
-      AAPT2 does not resolve an <adaptive-icon> from an unqualified anydpi folder.
-      Verified by renaming the folder both ways against processDebugResources.
-      Scoped to this one path so the check still applies everywhere else.
-    -->
+    <!-- Renaming to plain mipmap-anydpi breaks AAPT2's adaptive icon lookup. -->
     <issue id="ObsoleteSdkInt">
         <ignore path="src/main/res/mipmap-anydpi-v26" />
     </issue>

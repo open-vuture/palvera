@@ -339,9 +339,7 @@ private fun rememberDeckPictures(entries: List<WallpaperEntry>, motion: DeckMoti
                 centre.value = nearest
             }
         }
-        // Workers rather than a load per card: each takes the missing picture nearest the top card
-        // now, and a load once started runs to the end. Cancelled at every card, a fast spin
-        // finished none and riffled through empty plates.
+        // Cancelling a load at every card left a fast spin with no finished picture at all.
         repeat(DeckMetrics.PARALLEL_LOADS) {
             launch {
                 while (true) {

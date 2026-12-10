@@ -4,8 +4,7 @@ import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.random.Random
 
-// Ported from Velumeron's assets/scripts/subject-map.py (`value_noise`), after WallpaperFx by
-// Diego Malagrida (pocket-dots, GPL-3.0).
+// Ported from Velumeron's assets/scripts/subject-map.py (`value_noise`), after WallpaperFx by Diego Malagrida (pocket-dots, GPL-3.0).
 /** Value noise and a scipy-style gaussian_filter blur with clamped edges. */
 object Noise {
 
