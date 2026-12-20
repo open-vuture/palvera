@@ -1,26 +1,23 @@
 package com.openvuture.palvera.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material3.Icon
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
@@ -28,15 +25,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.openvuture.palvera.R
+import com.openvuture.palvera.ui.menu.MenuIcons
 import com.openvuture.palvera.ui.settings.SettingsColors
 import com.openvuture.palvera.ui.theme.GridMetrics
 import com.openvuture.palvera.ui.theme.Palvera
+import com.openvuture.palvera.ui.theme.SwitchColors
 
 /** One frame for every popout; slots are named like AlertDialog's so dialogs move over by name. */
 @Composable
@@ -174,19 +178,35 @@ private fun SideBySideCard(
 
 /** The popout's main action: the accent fill. */
 @Composable
-fun PopoutButton(label: String, onClick: () -> Unit, enabled: Boolean = true, icon: ImageVector? = null) {
+fun PopoutButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = MaterialTheme.shapes.small,
-        modifier = Modifier.heightIn(min = GridMetrics.controlHeight),
+        modifier = modifier.heightIn(min = GridMetrics.controlHeight),
         contentPadding = buttonPadding(icon),
     ) { ButtonLabel(label, icon) }
 }
 
+/** Turn on is always the accent; Turn off always red with a cross, so its meaning shows before it is read. */
+@Composable
+fun PopoutSwitchButton(isOn: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    if (!isOn) {
+        PopoutButton(stringResource(R.string.common_turn_on), onClick, modifier)
+        return
+    }
+    Button(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        colors = ButtonDefaults.buttonColors(containerColor = SwitchColors.turnOff, contentColor = SwitchColors.onTurnOff),
+        modifier = modifier.heightIn(min = GridMetrics.controlHeight),
+        contentPadding = buttonPadding(MenuIcons.Close),
+    ) { ButtonLabel(stringResource(R.string.common_turn_off), MenuIcons.Close) }
+}
+
 /** Cancel and every other action that is not the main one: a well, never a bare word. */
 @Composable
-fun PopoutSecondaryButton(label: String, onClick: () -> Unit, enabled: Boolean = true, icon: ImageVector? = null) {
+fun PopoutSecondaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
     Button(
         onClick = onClick,
         enabled = enabled,
@@ -195,7 +215,7 @@ fun PopoutSecondaryButton(label: String, onClick: () -> Unit, enabled: Boolean =
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
-        modifier = Modifier.heightIn(min = GridMetrics.controlHeight),
+        modifier = modifier.heightIn(min = GridMetrics.controlHeight),
         contentPadding = buttonPadding(icon),
     ) { ButtonLabel(label, icon) }
 }

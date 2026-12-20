@@ -2,14 +2,19 @@ package com.openvuture.palvera.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import com.openvuture.palvera.R
 import com.openvuture.palvera.ui.theme.Palvera
 
 /** The value shows only if it fits whole; otherwise the popout shows it. */
@@ -19,7 +24,7 @@ fun RowTitleAndValue(
     value: String?,
     titleStyle: TextStyle,
     modifier: Modifier = Modifier,
-    badge: String? = null,
+    experimental: Boolean = false,
 ) {
     val gap = Palvera.space.md
     Layout(
@@ -31,7 +36,14 @@ fun RowTitleAndValue(
                 horizontalArrangement = Arrangement.spacedBy(Palvera.space.sm),
             ) {
                 Text(title, style = titleStyle, modifier = Modifier.weight(1f, fill = false))
-                if (badge != null) SettingsBadge(badge)
+                if (experimental) {
+                    Icon(
+                        imageVector = SettingsIcons.Experimental,
+                        contentDescription = stringResource(R.string.settings_badge_experimental),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(EXPERIMENTAL_ICON),
+                    )
+                }
             }
             if (value != null) {
                 Text(
@@ -62,3 +74,6 @@ fun RowTitleAndValue(
         }
     }
 }
+
+/** About the height of the row text's capitals, so the flask reads as part of the name. */
+private val EXPERIMENTAL_ICON = 18.dp

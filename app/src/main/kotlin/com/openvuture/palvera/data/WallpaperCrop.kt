@@ -56,6 +56,29 @@ fun cropWindow(
     )
 }
 
+/** The longest edge to decode at so [cropWindow] keeps a pixel per screen pixel plus [SOURCE_MARGIN] (notes: Decode size). */
+fun neededSourceEdge(sourceWidth: Int, sourceHeight: Int, targetWidth: Int, targetHeight: Int, entry: WallpaperEntry): Int {
+    val longest = maxOf(sourceWidth, sourceHeight)
+    if (sourceWidth <= 0 || sourceHeight <= 0 || targetWidth <= 0 || targetHeight <= 0) return longest
+    val scale = maxOf(
+        displayScale(sourceWidth, sourceHeight, targetWidth, targetHeight, entry.fit),
+        displayScale(sourceHeight, sourceWidth, targetWidth, targetHeight, entry.fit),
+    ) * entry.zoom * SOURCE_MARGIN
+    return (longest * scale).toInt().plus(1).coerceIn(1, longest)
+}
+
+private const val SOURCE_MARGIN = 1.25f
+
+/** The larger axis scale [cropWindow] applies before zoom. */
+private fun displayScale(sourceWidth: Int, sourceHeight: Int, targetWidth: Int, targetHeight: Int, fit: WallpaperFit): Float {
+    val horizontal = targetWidth.toFloat() / sourceWidth
+    val vertical = targetHeight.toFloat() / sourceHeight
+    return when (fit) {
+        WallpaperFit.Fill, WallpaperFit.Stretch -> maxOf(horizontal, vertical)
+        WallpaperFit.Fit -> minOf(horizontal, vertical)
+    }
+}
+
 /** [offset] in -1..1 slides the window or the picture, whichever side has slack. */
 private fun resolveAxis(sourceSize: Int, targetSize: Int, scale: Float, offset: Float): AxisWindow {
     val displayed = sourceSize * scale

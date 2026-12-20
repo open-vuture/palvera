@@ -19,6 +19,10 @@ import com.openvuture.palvera.PalveraContainer
 import com.openvuture.palvera.R
 import com.openvuture.palvera.data.FontChoice
 import com.openvuture.palvera.data.Settings
+import com.openvuture.palvera.HomeActivity
+import com.openvuture.palvera.data.isPhoneControl
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import com.openvuture.palvera.launcher.FontLibrary
 import com.openvuture.palvera.launcher.UploadedFont
 import com.openvuture.palvera.launcher.WallpaperColorSource
@@ -40,12 +44,15 @@ class IslandHost(
     private val context: Context,
     private val container: PalveraContainer,
     /** The service's own scope, so everything below dies when the service does. */
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val state: StateFlow<IslandState>,
+    /** True over another app: the island then rests as a ring round the camera. */
+    private val discreet: StateFlow<Boolean>,
     private val onToggleExpanded: () -> Unit,
-    /** Closes the panel and dismisses what it was showing: an opened event has been read. */
+    /** Closes the panel; the page stays. */
     private val onDismiss: () -> Unit,
     private val onSwipeAway: (key: String) -> Unit,
+    private val onTurnPage: (Int) -> Unit,
 ) {
 
     /** Explicit app theme: a service context has none, and Compose reads colours from it. */
@@ -63,20 +70,25 @@ class IslandHost(
         onPlayPause = container::playPause,
         onNext = container::next,
         onPrevious = container::previous,
-        onSeek = container::seekTo,
         onOpen = ::open,
         onSwipeAway = onSwipeAway,
+        onTurnPage = onTurnPage,
+        onDismiss = onDismiss,
+        onCameraDoubleTap = ::runCameraGesture,
     )
 
     /** Puts the capsule up; false when the window manager refused (overlay permission revoked). */
-    fun attach(): Boolean {
-        if (window.isShowing) return true
+    fun attach(touchable: Boolean): Boolean {
+        if (window.isShowing) {
+            window.setTouchable(touchable)
+            return true
+        }
 
-        window.onOutsideTouch = onDismiss
-        return window.show(startingBounds()) {
+        return window.show(startingBounds(), touchable) {
             IslandWindowContent(
                 container = container,
                 state = state,
+                discreet = discreet,
                 tones = tones,
                 actions = actions,
                 onBounds = window::resize,
@@ -85,8 +97,22 @@ class IslandHost(
     }
 
     fun detach() {
-        window.onOutsideTouch = null
         window.hide()
+    }
+
+    /** Phone controls run right here, over whatever app is open; the rest need the home screen. */
+    private fun runCameraGesture() {
+        scope.launch {
+            val binding = container.store.settings.first().gestures.cutoutTap
+            if (binding.action.isPhoneControl) {
+                container.phone.perform(binding)?.let { Log.w(TAG, "camera gesture ${binding.action} did not run: $it") }
+                return@launch
+            }
+            val home = Intent(context, HomeActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(HomeActivity.EXTRA_CAMERA_DOUBLE_TAP, true)
+            context.startActivity(home)
+        }
     }
 
     /** Notifications open their own intent, the player opens its app, the rest open nothing. */
@@ -142,6 +168,7 @@ class IslandHost(
 private fun IslandWindowContent(
     container: PalveraContainer,
     state: StateFlow<IslandState>,
+    discreet: StateFlow<Boolean>,
     tones: StateFlow<WallpaperTones>,
     actions: IslandActions,
     onBounds: (WindowBounds) -> Unit,
@@ -149,6 +176,7 @@ private fun IslandWindowContent(
     val settings by container.store.settings.collectAsState(Settings())
     val wallpaperTones by tones.collectAsState()
     val islandState by state.collectAsState()
+    val overAnApp by discreet.collectAsState()
     // No view model here, so it loads its uploaded fonts itself off main, keyed by the font id.
     val context = LocalContext.current
     val headingFont = settings.appearance.headingFont
@@ -181,6 +209,8 @@ private fun IslandWindowContent(
             statusBarHeight = rememberStatusBarHeight(),
             actions = actions,
             onBounds = onBounds,
+            discreet = overAnApp,
+            cameraDoubleTap = settings.gestures.cutoutTap.isBound,
         )
     }
 }

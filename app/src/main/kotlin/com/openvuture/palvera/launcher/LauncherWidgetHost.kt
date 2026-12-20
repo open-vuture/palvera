@@ -37,7 +37,7 @@ data class WidgetGroup(
 class LauncherWidgetHost(context: Context) {
 
     private val appContext = context.applicationContext
-    private val host = AppWidgetHost(appContext, HOST_ID)
+    private val host: AppWidgetHost = SafeWidgetHost(appContext, HOST_ID)
     private val manager = AppWidgetManager.getInstance(appContext)
     // Previews are decoded from several threads at once, one per visible row in the picker.
     private val previewLock = Any()
@@ -130,11 +130,17 @@ class LauncherWidgetHost(context: Context) {
     }
 
     fun resize(view: AppWidgetHostView, widthDp: Int, heightDp: Int) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            view.updateAppWidgetSize(Bundle.EMPTY, listOf(android.util.SizeF(widthDp.toFloat(), heightDp.toFloat())))
-        } else {
-            @Suppress("DEPRECATION")
-            view.updateAppWidgetSize(Bundle.EMPTY, widthDp, heightDp, widthDp, heightDp)
+        // A resize can re-apply the provider's views behind the notice.
+        if ((view as? SafeWidgetView)?.broken == true) return
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                view.updateAppWidgetSize(Bundle.EMPTY, listOf(android.util.SizeF(widthDp.toFloat(), heightDp.toFloat())))
+            } else {
+                @Suppress("DEPRECATION")
+                view.updateAppWidgetSize(Bundle.EMPTY, widthDp, heightDp, widthDp, heightDp)
+            }
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "cannot resize widget ${view.appWidgetId} to ${widthDp}x$heightDp dp", e)
         }
     }
 

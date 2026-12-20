@@ -20,23 +20,28 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 
-/** Newest notification only; icon and label resolve here, off the frame path, cached per package. */
+/** One page per app, its newest notification; icon and label resolve here, off the frame path. */
 class NotificationIslandSource(private val context: Context) {
 
     private val packages: PackageManager = context.packageManager
     private val labels = LruCache<String, String>(CACHE_ENTRIES)
 
-    /** Only notifications posted since start, each key once, or old ones reappear on any update. */
-    fun observe(): Flow<IslandEvent?> = flow {
-        val startedAt = System.currentTimeMillis()
+    // Once per controller: a collector restarted by another source's switch must not drop every page.
+    private val startedAt = System.currentTimeMillis()
 
+    /** Posted since start, or old rows would all come back; a running timer counts whenever it began. */
+    fun observe(): Flow<List<IslandEvent>> = flow {
         emitAll(
             PalveraNotificationListener.posted
                 .map { posted ->
-                    posted.filter { it.postedAt >= startedAt }.maxByOrNull { it.postedAt }
+                    posted.filter { it.postedAt >= startedAt || it.isTimer }
+                        .groupBy { it.packageName to it.profileSerial }
+                        .values
+                        .map { fromOneApp -> fromOneApp.maxBy { it.postedAt } }
+                        .sortedBy { it.postedAt }
                 }
-                .distinctUntilChangedBy { it?.key }
-                .map { newest -> newest?.let(::toEvent) },
+                .distinctUntilChangedBy { newest -> newest.map { it.key to it.postedAt } }
+                .map { newest -> newest.map(::toEvent) },
         )
     }
         .onStart { PalveraNotificationListener.setWanted(true) }
@@ -45,10 +50,12 @@ class NotificationIslandSource(private val context: Context) {
 
     private fun toEvent(posted: PostedNotification): IslandEvent = IslandEvent(
         source = IslandSourceKind.Notification,
-        // Platform key, so an updated notification replaces its entry instead of queueing behind itself.
-        key = posted.key,
-        presence = IslandPresence.Passing,
+        // Per app, so a new message replaces that app's page instead of adding one.
+        key = "notification:${posted.packageName}:${posted.profileSerial}",
+        presence = IslandPresence.Standing,
         content = IslandContent.Notification(
+            postedKey = posted.key,
+            postedAt = posted.postedAt,
             packageName = posted.packageName,
             appLabel = labelFor(posted.packageName),
             title = posted.title,

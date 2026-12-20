@@ -34,7 +34,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
+import com.openvuture.palvera.launcher.dotKeyOf
+import com.openvuture.palvera.ui.components.LocalNotifiedPackages
 import com.openvuture.palvera.ui.components.LocalOverlayTurnAlpha
+import com.openvuture.palvera.ui.components.notificationDot
 import com.openvuture.palvera.ui.components.ReportSheetOpen
 import com.openvuture.palvera.ui.components.fadesOnTurn
 import com.openvuture.palvera.ui.components.rememberAppIcon
@@ -119,6 +122,7 @@ fun AlphabetStrip(
                     scrollPx = active.scrollPx,
                     apps = state.appsOf(active.letter),
                     selected = active.selectedApp,
+                    iconSize = state.listSize.icon,
                     appearanceKey = appearanceKey,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -168,6 +172,7 @@ private fun AppsOfLetter(
     scrollPx: Float,
     apps: List<AlphabetEntry>,
     selected: Int?,
+    iconSize: Dp,
     appearanceKey: Any,
     top: Dp,
     modifier: Modifier,
@@ -181,22 +186,24 @@ private fun AppsOfLetter(
                 .wrapContentHeight(Alignment.Top, unbounded = true)
                 .offset { IntOffset(0, -scrollPx.roundToInt()) },
         ) {
-            apps.forEachIndexed { index, app -> AppRow(app, row, index == selected, appearanceKey) }
+            apps.forEachIndexed { index, app -> AppRow(app, row, iconSize, index == selected, appearanceKey) }
         }
     }
 }
 
 @Composable
-private fun AppRow(app: AlphabetEntry, height: Dp, selected: Boolean, appearanceKey: Any) {
+private fun AppRow(app: AlphabetEntry, height: Dp, iconSize: Dp, selected: Boolean, appearanceKey: Any) {
     val ink = if (selected) Palvera.wallpaper.veilAccent else Palvera.wallpaper.onVeil
-    val icon = minOf(AlphabetMetrics.appIcon, height - Palvera.space.sm)
+    val icon = minOf(iconSize, height - Palvera.space.xs)
     Row(
         modifier = Modifier.height(height).padding(horizontal = Palvera.space.sm),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Palvera.space.md),
+        // Room for the notification dot beside the icon, also without one, so labels stay in line.
+        horizontalArrangement = Arrangement.spacedBy(Palvera.space.md + icon * DOT_ROOM_SHARE),
     ) {
         val bitmap = rememberAppIcon(app.componentKey, icon, appearanceKey)
-        Box(modifier = Modifier.size(icon)) {
+        val notified = dotKeyOf(app.componentKey) in LocalNotifiedPackages.current
+        Box(modifier = Modifier.size(icon).notificationDot(Palvera.wallpaper.veilAccent.takeIf { notified }, icon)) {
             bitmap?.let { Image(it.asImageBitmap(), contentDescription = null, modifier = Modifier.size(icon)) }
         }
         Text(
@@ -220,3 +227,5 @@ private fun waveOf(distance: Int?): Wave = when (distance) {
     3 -> Wave(AlphabetMetrics.letterSize, AlphabetMetrics.farLean, AlphabetMetrics.RESTING_ALPHA, isActive = false)
     else -> Wave(AlphabetMetrics.letterSize, Dp.Hairline, AlphabetMetrics.RESTING_ALPHA, isActive = false)
 }
+
+private const val DOT_ROOM_SHARE = 0.25f

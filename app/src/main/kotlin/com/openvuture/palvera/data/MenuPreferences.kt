@@ -42,11 +42,15 @@ internal fun MutablePreferences.writeMenu(menu: MenuSettings) {
 internal fun Preferences.readAlphabet() = AlphabetSettings(
     enabled = this[ALPHABET_ENABLED] ?: defaultAlphabet.enabled,
     alwaysVisible = this[ALPHABET_ALWAYS_VISIBLE] ?: defaultAlphabet.alwaysVisible,
+    iconSize = AlphabetIconSize.entries.firstOrNull { it.name == this[ALPHABET_ICON_SIZE] } ?: defaultAlphabet.iconSize,
+    spacing = DrawerSpacing.entries.firstOrNull { it.name == this[ALPHABET_SPACING] } ?: defaultAlphabet.spacing,
 )
 
 internal fun MutablePreferences.writeAlphabet(alphabet: AlphabetSettings) {
     this[ALPHABET_ENABLED] = alphabet.enabled
     this[ALPHABET_ALWAYS_VISIBLE] = alphabet.alwaysVisible
+    this[ALPHABET_ICON_SIZE] = alphabet.iconSize.name
+    this[ALPHABET_SPACING] = alphabet.spacing.name
     remove(ALPHABET_HIDES_MENU)
 }
 
@@ -81,4 +85,6 @@ private val MENU_HIDE_BUTTON = booleanPreferencesKey("menu_hide_button")
 
 internal val ALPHABET_ENABLED = booleanPreferencesKey("alphabet_enabled")
 private val ALPHABET_ALWAYS_VISIBLE = booleanPreferencesKey("alphabet_always_visible")
+private val ALPHABET_ICON_SIZE = stringPreferencesKey("alphabet_icon_size")
+private val ALPHABET_SPACING = stringPreferencesKey("alphabet_spacing")
 private val ALPHABET_HIDES_MENU = booleanPreferencesKey("alphabet_hides_menu_button")

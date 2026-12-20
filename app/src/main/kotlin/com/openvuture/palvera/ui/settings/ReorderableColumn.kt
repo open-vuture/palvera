@@ -52,6 +52,21 @@ fun <T> ReorderableColumn(
     val currentItems by rememberUpdatedState(items)
     val currentReorder by rememberUpdatedState(onReorder)
 
+    // One neighbour per call, carrying the offset so the row stays under the finger.
+    fun swapPastNeighbour() {
+        val key = dragging ?: return
+        val index = draft.indexOfFirst { keyOf(it) == key }
+        val below = draft.getOrNull(index + 1)?.let { heights[keyOf(it)] }
+        val above = draft.getOrNull(index - 1)?.let { heights[keyOf(it)] }
+        if (below != null && offset > below / 2f) {
+            draft = draft.swapped(index, index + 1)
+            offset -= below
+        } else if (above != null && offset < -above / 2f) {
+            draft = draft.swapped(index, index - 1)
+            offset += above
+        }
+    }
+
     Column {
         for (item in shown) {
             val key = keyOf(item)
@@ -83,17 +98,7 @@ fun <T> ReorderableColumn(
                             onDrag = { change, amount ->
                                 change.consume()
                                 offset += amount.y
-                                val index = draft.indexOfFirst { keyOf(it) == key }
-                                val below = draft.getOrNull(index + 1)?.let { heights[keyOf(it)] }
-                                val above = draft.getOrNull(index - 1)?.let { heights[keyOf(it)] }
-                                // Swap past half the neighbour's height, carrying the offset so the row stays under the finger.
-                                if (below != null && offset > below / 2f) {
-                                    draft = draft.swapped(index, index + 1)
-                                    offset -= below
-                                } else if (above != null && offset < -above / 2f) {
-                                    draft = draft.swapped(index, index - 1)
-                                    offset += above
-                                }
+                                swapPastNeighbour()
                             },
                             onDragEnd = {
                                 if (draft.map(keyOf) != currentItems.map(keyOf)) {
@@ -113,6 +118,7 @@ fun <T> ReorderableColumn(
                 Column(
                     modifier = Modifier
                         .onSizeChanged { heights[key] = it.height }
+                        // Always attached: adding the modifier only once lifted rebuilt the row's nodes and cut off the drag.
                         .zIndex(if (lifted) 1f else 0f)
                         .graphicsLayer { translationY = if (lifted) offset else 0f }
                         .clip(MaterialTheme.shapes.small)

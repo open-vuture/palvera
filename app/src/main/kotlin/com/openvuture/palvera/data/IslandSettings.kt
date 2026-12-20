@@ -11,12 +11,8 @@ data class IslandSettings(
     val showNotifications: Boolean = false,
     /** Off hides the capsule while locked, so titles and message text are not readable without unlock. */
     val onLockScreen: Boolean = true,
-    /** On queues an arriving event behind the shown one with a count; off drops the lower priority. */
-    val queueEvents: Boolean = true,
     /** Landscape puts the cutout on a short edge, so a top capsule is off-centre or in the way. */
     val hideInLandscape: Boolean = true,
-    /** How long a passing event stays readable before the capsule shrinks back. */
-    val compactSeconds: Int = DEFAULT_COMPACT_SECONDS,
 
     /** In dp, not px, so the size is physical on every screen; AUTOMATIC derives it from the cutout. */
     val widthDp: Int = AUTOMATIC,
@@ -30,12 +26,6 @@ data class IslandSettings(
     /** Nudges the capsule up or down. Negative is up. */
     val offsetYDp: Int = 0,
 ) {
-    init {
-        require(compactSeconds in MIN_COMPACT_SECONDS..MAX_COMPACT_SECONDS) {
-            "compactSeconds out of range: $compactSeconds"
-        }
-    }
-
     /** True when nothing has been overruled, so the settings row can offer to reset. */
     val isPlacementAutomatic: Boolean
         get() = widthDp == AUTOMATIC && heightDp == AUTOMATIC && offsetXDp == 0 && offsetYDp == 0
@@ -54,12 +44,5 @@ data class IslandSettings(
 
         /** One press of a stepper button. Small enough to nudge, large enough to be felt. */
         const val STEP_DP = 4
-
-        const val MIN_COMPACT_SECONDS = 2
-
-        /** Past ten seconds a capsule that stays reads as broken, not as a notice. */
-        const val MAX_COMPACT_SECONDS = 10
-
-        const val DEFAULT_COMPACT_SECONDS = 4
     }
 }

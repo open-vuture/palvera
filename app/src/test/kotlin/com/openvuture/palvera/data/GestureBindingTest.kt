@@ -48,9 +48,23 @@ class GestureBindingTest {
     }
 
     @Test
-    fun `every other action is complete without an app`() {
+    fun `every action without an app or a length is complete on its own`() {
         GestureAction.entries
-            .filterNot { it == GestureAction.OpenApp }
+            .filterNot { it == GestureAction.OpenApp || it == GestureAction.StartTimer }
             .forEach { assertTrue(it.name, GestureBinding(it).isComplete) }
+    }
+
+    @Test
+    fun `a timer binding keeps its minutes through storage`() {
+        val binding = GestureBinding(GestureAction.StartTimer, timerMinutes = 15)
+
+        assertEquals("StartTimer|15", binding.encode())
+        assertEquals(binding, GestureBinding.decode(binding.encode(), GestureBinding()))
+    }
+
+    @Test
+    fun `a timer without a length is not complete`() {
+        assertEquals(false, GestureBinding(GestureAction.StartTimer).isComplete)
+        assertEquals(false, GestureBinding.decode("StartTimer|x", GestureBinding()).isComplete)
     }
 }

@@ -51,19 +51,27 @@ A tap on the lit corner button counts as Next. Skip tour and Done end the first 
 
 ## Update note
 
-"Palvera got an update" with the version, a thank-you and a line asking to support the project.
-A round X in the card's top corner closes it; below the text stand Support (coffee cup, Ko-fi)
-and What's new (page icon, the changelog page on openvuture.com) side by side in equal halves. When the
+"Palvera got an update" with the version, a thank-you and a line asking for a star on GitHub.
+A square X in the card's top corner closes it; below the text stand GitHub (the project's page,
+where the star is given) and What's new (page icon, the changelog page on openvuture.com) side by
+side in equal halves. When the
 labels do not fit (a large font), they stack at full width, the main one on top (`EqualCells` in
 `ui/components/Popout.kt`).
 Any of them records the version as seen.
 
+## Support note
+
+However the update note closes, "Palvera is built for the people" follows: Palvera is free and
+without ads, only possible with support on Ko-fi or in the shop. Shop (the OpenVuture shop) and
+Support (coffee cup, Ko-fi) stand side by side. The X counts ten seconds down before it closes
+the card; the buttons work at once.
+
 ## Network note
 
-Someone past the first start never sees the Network setup card. So when the update note closes
+Someone past the first start never sees the Network setup card. So when the support note closes
 (any of its buttons) and the system denies Palvera the network (as for the Network card), one
 more card follows: "Allow network access", saying that from now on Palvera can tell about new
 versions and needs the network for that, with Not now and Open settings (Palvera's app page). It
 is shown after every update while the network stays denied and the update check is on. It is not
-saved as progress: if the process dies while What's new or Support has the browser open, the
+saved as progress: if the process dies while a page these cards opened is in front, the
 note waits for the next update.

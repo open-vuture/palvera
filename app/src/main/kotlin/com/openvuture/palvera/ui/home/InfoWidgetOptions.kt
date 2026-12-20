@@ -111,4 +111,4 @@ private fun CountdownRows(countdown: CountdownSettings, onChange: (CountdownSett
 private const val SECONDS_PER_MINUTE = 60
 
 /** The durations offered, one minute to three hours (the range the timer allows). */
-private val TIMER_MINUTES = listOf(1, 2, 3, 5, 10, 15, 20, 25, 30, 45, 60, 90, 120, 180)
+internal val TIMER_MINUTES = listOf(1, 2, 3, 5, 10, 15, 20, 25, 30, 45, 60, 90, 120, 180)

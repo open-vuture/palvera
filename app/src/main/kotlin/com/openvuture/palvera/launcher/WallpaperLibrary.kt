@@ -1,6 +1,7 @@
 package com.openvuture.palvera.launcher
 
 import com.openvuture.palvera.data.WallpaperEntry
+import com.openvuture.palvera.data.neededSourceEdge
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -101,6 +102,21 @@ class WallpaperLibrary(private val context: Context) {
             decode(Uri.fromFile(file), longestEdge)
         } catch (e: IOException) {
             Log.w(TAG, "cannot read the stored picture $id", e)
+            null
+        }
+    }
+
+    /** [entry]'s picture at just the size [cropWindow] needs to fill [width] x [height], zoom included. */
+    suspend fun loadFor(entry: WallpaperEntry, width: Int, height: Int): Bitmap? = withContext(Dispatchers.IO) {
+        val file = fileFor(entry.id)
+        if (!file.exists()) return@withContext null
+
+        try {
+            decodeSampled(context.contentResolver, Uri.fromFile(file), drawable = true) { sourceWidth, sourceHeight ->
+                neededSourceEdge(sourceWidth, sourceHeight, width, height, entry)
+            }
+        } catch (e: IOException) {
+            Log.w(TAG, "cannot read the stored picture ${entry.id}", e)
             null
         }
     }

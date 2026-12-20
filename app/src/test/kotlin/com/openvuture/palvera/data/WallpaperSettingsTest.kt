@@ -107,6 +107,91 @@ class WallpaperSettingsTest {
         }
     }
 
+    private fun sided(id: String, orientation: WallpaperOrientation) = WallpaperEntry(id = id, orientation = orientation)
+
+    private val turning = WallpaperSettings(
+        entries = listOf(
+            sided("p1", WallpaperOrientation.Portrait),
+            sided("l1", WallpaperOrientation.Landscape),
+            sided("l2", WallpaperOrientation.Landscape),
+            sided("l3", WallpaperOrientation.Landscape),
+        ),
+        currentId = "p1",
+        landscapeId = "l2",
+        trigger = SlideshowTrigger.OnHomeReturn,
+        newOnTurn = true,
+    )
+
+    @Test
+    fun `a turn picks the other side's next picture at random, never the current one`() {
+        val picked = (0 until 200).map { seed ->
+            turning.pickedForNextTurn(WallpaperOrientation.Portrait, canPlayVideo = false, Random(seed))!!
+        }
+
+        picked.forEach {
+            assertNotEquals("l2", it.landscapeId)
+            assertEquals("p1", it.currentId)
+            assertEquals(turning.lastChangedAt, it.lastChangedAt)
+        }
+        assertEquals(setOf("l1", "l3"), picked.map { it.landscapeId }.toSet())
+    }
+
+    @Test
+    fun `a turn picks nothing when the switch or the slideshow is off`() {
+        assertNull(turning.copy(newOnTurn = false).pickedForNextTurn(WallpaperOrientation.Portrait, canPlayVideo = false))
+        assertNull(turning.copy(trigger = SlideshowTrigger.Off).pickedForNextTurn(WallpaperOrientation.Portrait, canPlayVideo = false))
+    }
+
+    @Test
+    fun `a turn picks nothing when the other side has no second picture`() {
+        // Arrived in landscape: portrait has only p1, which is already its choice.
+        assertNull(turning.pickedForNextTurn(WallpaperOrientation.Landscape, canPlayVideo = false))
+    }
+
+    @Test
+    fun `every picture comes up once before any comes up again`() {
+        val many = WallpaperSettings(
+            entries = (1..7).map { sided("p$it", WallpaperOrientation.Portrait) } + (1..5).map { sided("l$it", WallpaperOrientation.Landscape) },
+            currentId = "p1",
+            landscapeId = "l1",
+            trigger = SlideshowTrigger.Interval,
+            shuffle = true,
+            newOnTurn = true,
+        )
+        for (seed in 0 until 50) {
+            val random = Random(seed)
+            // Shuffle: six steps show p2..p7, each once.
+            var shuffled = many
+            val portraitSeen = (1..6).map {
+                shuffled = shuffled.advanced(WallpaperOrientation.Portrait, canPlayVideo = false, random)
+                shuffled.currentId
+            }
+            assertEquals(seed.toString(), (2..7).map { "p$it" }.toSet(), portraitSeen.toSet())
+
+            // Turn picks: four picks show l2..l5, each once, then the round starts over without a repeat.
+            var turned = many
+            val landscapeSeen = (1..4).map {
+                turned = turned.pickedForNextTurn(WallpaperOrientation.Portrait, canPlayVideo = false, random)!!
+                turned.landscapeId
+            }
+            assertEquals(seed.toString(), (2..5).map { "l$it" }.toSet(), landscapeSeen.toSet())
+            val next = turned.pickedForNextTurn(WallpaperOrientation.Portrait, canPlayVideo = false, random)!!
+            assertNotEquals(seed.toString(), turned.landscapeId, next.landscapeId)
+        }
+    }
+
+    @Test
+    fun `a side left without a choice is not given one`() {
+        assertNull(turning.copy(landscapeId = null).pickedForNextTurn(WallpaperOrientation.Portrait, canPlayVideo = false))
+    }
+
+    @Test
+    fun `a side without its own picture keeps the borrowed one`() {
+        // Portrait shows the landscape choice, so changing it would swap the picture under the eye.
+        val borrowed = turning.copy(currentId = null)
+        assertNull(borrowed.pickedForNextTurn(WallpaperOrientation.Portrait, canPlayVideo = false))
+    }
+
     @Test
     fun `one picture stays put, whatever the trigger says`() {
         val single = WallpaperSettings(entries = listOf(entry("a")), currentId = "a", shuffle = true)

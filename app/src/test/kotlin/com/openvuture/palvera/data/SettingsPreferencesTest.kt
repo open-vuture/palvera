@@ -4,8 +4,10 @@ import com.openvuture.palvera.launcher.palicons.PaliconsPack
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Key-by-key mapping is where one line silently drops a setting; no Android needed. */
@@ -166,11 +168,14 @@ class SettingsPreferencesTest {
             trigger = SlideshowTrigger.Interval,
             interval = SlideshowInterval.SixHourly,
             shuffle = true,
+            newOnTurn = true,
+            shownPortrait = setOf("one"),
             lastChangedAt = 1_700_000_000_000L,
             depthEffect = true,
-            outline = true,
-            outlineStyle = OutlineStyle.Ink,
-            outlineReveal = OutlineReveal.Iris,
+            transitions = TransitionChoice(
+                effectsOff = setOf(TransitionEffect.Zoom, TransitionEffect.Ink),
+                speed = TransitionSpeed.Fast,
+            ),
             homeWallpaperId = 42,
         )
 
@@ -182,11 +187,12 @@ class SettingsPreferencesTest {
         assertEquals(wallpaper.trigger, back.trigger)
         assertEquals(wallpaper.interval, back.interval)
         assertEquals(wallpaper.shuffle, back.shuffle)
+        assertEquals(wallpaper.newOnTurn, back.newOnTurn)
+        assertEquals(wallpaper.shownPortrait, back.shownPortrait)
         assertEquals(wallpaper.lastChangedAt, back.lastChangedAt)
         assertEquals(true, back.depthEffect)
         assertEquals(true, back.outline)
-        assertEquals(OutlineStyle.Ink, back.outlineStyle)
-        assertEquals(OutlineReveal.Iris, back.outlineReveal)
+        assertEquals(wallpaper.transitions, back.transitions)
         assertEquals(42, back.homeWallpaperId)
         assertEquals(WallpaperFit.Fit, back.entries.first().fit)
         assertEquals(1.5f, back.entries.first().zoom, 0.01f)
@@ -233,9 +239,7 @@ class SettingsPreferencesTest {
             showAlarms = false,
             showNotifications = true,
             onLockScreen = false,
-            queueEvents = false,
             hideInLandscape = false,
-            compactSeconds = IslandSettings.MAX_COMPACT_SECONDS,
             widthDp = 200,
             heightDp = 40,
             offsetXDp = -24,
@@ -246,13 +250,61 @@ class SettingsPreferencesTest {
     }
 
     @Test
-    fun `a stored duration outside the range is clamped rather than crashing the home screen`() {
-        // Old or hand-edited values must not throw from the data class's `require` at startup.
-        val stored = mutablePreferencesOf().apply {
-            putSettings(Settings())
-            this[intPreferencesKey("island_compact_seconds")] = 900
-        }
+    fun `an old single outline choice turns every other effect of its group off`() {
+        val old = mutablePreferencesOf(
+            stringPreferencesKey("wallpaper_outline_style") to "Ink",
+            stringPreferencesKey("wallpaper_outline_reveal") to "Random",
+        )
+        val transitions = old.toSettings().wallpaper.transitions
+        assertEquals(setOf(TransitionEffect.Cut, TransitionEffect.Pen, TransitionEffect.Cutout, TransitionEffect.Silhouette), transitions.effectsOff)
+    }
 
-        assertEquals(IslandSettings.MAX_COMPACT_SECONDS, stored.toSettings().island.compactSeconds)
+    @Test
+    fun `an old outline switch that was off beside the depth effect keeps outline changes off`() {
+        val old = mutablePreferencesOf(
+            booleanPreferencesKey("wallpaper_depth_effect") to true,
+            booleanPreferencesKey("wallpaper_outline") to false,
+        )
+        val wallpaper = old.toSettings().wallpaper
+        assertTrue(TransitionEffect.of(TransitionKind.Depth).none(wallpaper.transitions::isOn))
+        assertTrue(TransitionEffect.of(TransitionKind.Special).none(wallpaper.transitions::isOn))
+    }
+
+    @Test
+    fun `an old outline switch that was off stays off even with the depth effect off`() {
+        val old = mutablePreferencesOf(booleanPreferencesKey("wallpaper_outline") to false)
+        val transitions = old.toSettings().wallpaper.transitions
+        assertTrue(TransitionEffect.of(TransitionKind.Depth).none(transitions::isOn))
+    }
+
+    @Test
+    fun `an old outline switch that was on keeps its changes and is dropped on the next write`() {
+        val old = mutablePreferencesOf(
+            booleanPreferencesKey("wallpaper_depth_effect") to true,
+            booleanPreferencesKey("wallpaper_outline") to true,
+        )
+        assertTrue(old.toSettings().wallpaper.outline)
+        old.putSettings(old.toSettings())
+        assertEquals(null, old[booleanPreferencesKey("wallpaper_outline")])
+    }
+
+    @Test
+    fun `nothing stored keeps only the cut off`() =
+        assertEquals(TransitionChoice(), mutablePreferencesOf().toSettings().wallpaper.transitions)
+
+    @Test
+    fun `corner gestures, drawer order and the alphabet list sizes survive a round trip`() {
+        val settings = Settings().let {
+            it.copy(
+                gestures = it.gestures.copy(
+                    cornerTopLeft = GestureBinding(GestureAction.OpenSearch),
+                    cornerBottomRight = GestureBinding(GestureAction.OpenApp, appKey = "a/b@0"),
+                ),
+                drawer = it.drawer.copy(order = DrawerOrder.Custom, customOrder = listOf("b/c@0", "a/b@0")),
+                alphabet = it.alphabet.copy(iconSize = AlphabetIconSize.Large, spacing = DrawerSpacing.Relaxed),
+            )
+        }
+        assertEquals(settings, roundTrip(settings))
     }
 }
+

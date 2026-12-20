@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -48,6 +49,7 @@ fun AppIcon(
     showLabel: Boolean = true,
     /** Whether a hidden label still keeps its line, so the cell is as tall as with it. */
     keepLabelSlot: Boolean = false,
+    dot: Color? = null,
 ) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
@@ -60,6 +62,7 @@ fun AppIcon(
         labelOnWallpaper = labelOnWallpaper,
         showLabel = showLabel,
         keepLabelSlot = keepLabelSlot,
+        dot = dot,
         modifier = modifier.then(
             if (onLongClick != null) {
                 Modifier.combinedClickable(
@@ -90,6 +93,7 @@ fun AppIconContent(
     labelOnWallpaper: Boolean = true,
     showLabel: Boolean = true,
     keepLabelSlot: Boolean = false,
+    dot: Color? = null,
 ) {
     val wallpaper = Palvera.wallpaper
 
@@ -107,6 +111,8 @@ fun AppIconContent(
 
     Column(
         modifier = modifier
+            // Before the clip: the dot stands beside the icon, which may be outside this box.
+            .notificationDot(dot, iconSize)
             .sizeIn(
                 minWidth = GridMetrics.minimumTouchTarget,
                 minHeight = GridMetrics.minimumTouchTarget,

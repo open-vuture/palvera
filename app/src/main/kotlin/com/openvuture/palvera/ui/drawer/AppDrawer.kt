@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
@@ -46,6 +47,8 @@ import com.openvuture.palvera.R
 import com.openvuture.palvera.launcher.SearchResult
 import com.openvuture.palvera.launcher.SearchResults
 import com.openvuture.palvera.ui.components.AppIcon
+import com.openvuture.palvera.launcher.dotKeyOf
+import com.openvuture.palvera.ui.components.LocalNotifiedPackages
 import com.openvuture.palvera.ui.components.LastSeen
 import com.openvuture.palvera.ui.components.LocalOverlayTurnAlpha
 import com.openvuture.palvera.ui.components.ReportSheetOpen
@@ -226,7 +229,9 @@ private fun DrawerBody(
             verticalArrangement = Arrangement.spacedBy(grid.rowGap),
         ) {
             items(content.apps, key = { "app:${it.app.componentKey}" }) { result ->
+                val notified = dotKeyOf(result.app.componentKey) in LocalNotifiedPackages.current
                 DrawerEntry(
+                    dot = MaterialTheme.colorScheme.primary.takeIf { notified },
                     result = result,
                     label = content.labelFor(result),
                     appearanceKey = content.appearanceKey,
@@ -260,6 +265,7 @@ private fun DrawerBody(
 
 @Composable
 private fun DrawerEntry(
+    dot: Color?,
     result: SearchResult.App,
     label: String,
     appearanceKey: Any,
@@ -287,6 +293,7 @@ private fun DrawerEntry(
         showLabel = showLabel,
         // A hidden name keeps its line so spacing stays even.
         keepLabelSlot = true,
+        dot = dot,
         modifier = Modifier
             .fillMaxWidth()
             // Columns sit edge to edge, so this inset is what keeps two long names apart.

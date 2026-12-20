@@ -13,7 +13,8 @@ data class CutoutMetrics(
     val height: Dp,
 )
 
-enum class CapsuleSize { Idle, Compact, Expanded }
+/** Ring: resting over another app, shrunk into the camera with only a thin ring round it. */
+enum class CapsuleSize { Ring, Idle, Expanded }
 
 /** Null width or height means derive it; offsets nudge the result. */
 data class IslandPlacement(
@@ -44,6 +45,8 @@ fun capsuleBounds(
 ): CapsuleBounds {
     val centerX = cutout?.centerX ?: (screenWidth / 2)
 
+    if (size == CapsuleSize.Ring) return ringBounds(cutout, centerX, screenWidth, statusBarHeight, placement)
+
     // A constant: the platform's two hole-size answers disagree with the hardware.
     val collapsedHeight = placement.height ?: IslandMetrics.collapsedHeight
 
@@ -59,22 +62,18 @@ fun capsuleBounds(
 
     val available = screenWidth - IslandMetrics.edgeMargin * 2
 
-    // Room is added to both sides because the camera sits in the middle.
-    val compactWidth = ((cutout?.width ?: 0.dp) +
-        (IslandMetrics.flank + IslandMetrics.compactTextWidth) * 2)
-        .coerceAtLeast(idleWidth)
+    val centerY = cutout?.centerY ?: (statusBarHeight / 2)
+
+    // Centred on the camera, never past the top edge.
+    val top = (centerY - collapsedHeight / 2 + placement.offsetY).coerceAtLeast(0.dp)
 
     val width = when (size) {
-        CapsuleSize.Idle -> idleWidth
+        // Returned early above; listed so the when stays exhaustive.
+        CapsuleSize.Ring, CapsuleSize.Idle -> idleWidth.coerceAtMost(available)
 
-        // A forced width applies only to the resting capsule.
-        CapsuleSize.Compact -> compactWidth
-
-        // Never narrower than the compact state, or opening makes the capsule shrink.
-        CapsuleSize.Expanded -> maxOf(IslandMetrics.expandedWidth, compactWidth)
-    }.coerceAtMost(available)
-
-    val centerY = cutout?.centerY ?: (statusBarHeight / 2)
+        // The whole screen, as far from the sides as from the top (user, 2026-12-19).
+        CapsuleSize.Expanded -> screenWidth - expandedMargin(top) * 2
+    }
 
     val height = when (size) {
         CapsuleSize.Expanded -> collapsedHeight + expandedContentHeight
@@ -82,13 +81,39 @@ fun capsuleBounds(
     }
 
     // The clamp is last so a nudge never pushes the capsule off screen.
-    val left = (centerX - width / 2 + placement.offsetX)
-        .coerceIn(IslandMetrics.edgeMargin, screenWidth - IslandMetrics.edgeMargin - width)
+    val left = if (size == CapsuleSize.Expanded) {
+        expandedMargin(top)
+    } else {
+        (centerX - width / 2 + placement.offsetX)
+            .coerceIn(IslandMetrics.edgeMargin, screenWidth - IslandMetrics.edgeMargin - width)
+    }
 
-    // Centred on the camera, never past the top edge.
-    val top = (centerY - collapsedHeight / 2 + placement.offsetY).coerceAtLeast(0.dp)
+    // Opened, the top gap is the side gap, floored the same way.
+    val shownTop = if (size == CapsuleSize.Expanded) expandedMargin(top) else top
 
-    return CapsuleBounds(left = left, top = top, width = width, height = height)
+    return CapsuleBounds(left = left, top = shownTop, width = width, height = height)
+}
+
+/** The opened panel's side gap equals its top gap; a hair of screen stays visible even with the camera at the edge. */
+fun expandedMargin(top: Dp): Dp = top.coerceAtLeast(IslandMetrics.expandedMinMargin)
+
+/** A circle just larger than the camera; the user's width and height are for the capsule, not this. */
+private fun ringBounds(
+    cutout: CutoutMetrics?,
+    centerX: Dp,
+    screenWidth: Dp,
+    statusBarHeight: Dp,
+    placement: IslandPlacement,
+): CapsuleBounds {
+    val hole = cutout?.let { maxOf(it.width, it.height) } ?: IslandMetrics.ringFallbackHole
+    val diameter = hole + (IslandMetrics.ringGap + IslandMetrics.ringStroke) * 2
+    val centerY = cutout?.centerY ?: (statusBarHeight / 2)
+
+    val left = (centerX - diameter / 2 + placement.offsetX)
+        .coerceIn(IslandMetrics.edgeMargin, screenWidth - IslandMetrics.edgeMargin - diameter)
+    val top = (centerY - diameter / 2 + placement.offsetY).coerceAtLeast(0.dp)
+
+    return CapsuleBounds(left = left, top = top, width = diameter, height = diameter)
 }
 
 /** The one place where [IslandSettings.AUTOMATIC] becomes "not set". */

@@ -73,7 +73,16 @@ data class MenuEntry(val function: MenuFunction, val enabled: Boolean)
 data class AlphabetSettings(
     val enabled: Boolean = true,
     val alwaysVisible: Boolean = false,
+    val iconSize: AlphabetIconSize = AlphabetIconSize.Medium,
+    /** Named like the drawer's spacing; here it is the air between rows. */
+    val spacing: DrawerSpacing = DrawerSpacing.Normal,
 )
+
+enum class AlphabetIconSize(@StringRes val labelRes: Int) {
+    Small(R.string.alphabet_icon_small),
+    Medium(R.string.alphabet_icon_medium),
+    Large(R.string.alphabet_icon_large),
+}
 
 /** Pure edits of the favourites list, so the settings screen and the app menu agree. */
 object Favourites {

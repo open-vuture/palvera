@@ -11,6 +11,15 @@ import org.junit.Test
 class IslandGeometryTest {
 
     @Test
+    fun theOpenedPanelSpansTheScreenWithTheTopGapAtTheSides() {
+        val hole = CutoutMetrics(centerX = 224.dp, centerY = 25.dp, width = 29.dp, height = 29.dp)
+        val opened = capsuleBounds(CapsuleSize.Expanded, hole, SCREEN, STATUS_BAR)
+
+        assertEquals(opened.top, opened.left)
+        assertEquals(SCREEN - opened.top * 2, opened.width)
+    }
+
+    @Test
     fun `the drawn height is a constant, whatever the device says the hole is`() {
         // The camera decides width and centre; the height is a decision, not derived.
         val small = capsuleBounds(CapsuleSize.Idle, hole(height = 12.dp), SCREEN, STATUS_BAR)
@@ -45,6 +54,13 @@ class IslandGeometryTest {
     fun `a pinhole camera still gets a capsule worth looking at`() {
         val bounds = capsuleBounds(CapsuleSize.Idle, hole(width = 8.dp), SCREEN, STATUS_BAR)
 
+        assertTrue(bounds.width >= narrowest())
+    }
+
+    @Test
+    fun `without a camera the capsule is the narrowest pill`() {
+        val bounds = capsuleBounds(CapsuleSize.Idle, null, SCREEN, STATUS_BAR)
+
         assertEquals(narrowest(), bounds.width)
     }
 
@@ -64,7 +80,7 @@ class IslandGeometryTest {
 
     @Test
     fun `a camera near the edge does not push the capsule off the screen`() {
-        val bounds = capsuleBounds(CapsuleSize.Compact, hole(centerX = 10.dp), SCREEN, STATUS_BAR)
+        val bounds = capsuleBounds(CapsuleSize.Idle, hole(centerX = 10.dp), SCREEN, STATUS_BAR)
 
         assertTrue("left edge on screen", bounds.left >= IslandMetrics.edgeMargin)
         assertTrue(
@@ -74,29 +90,13 @@ class IslandGeometryTest {
     }
 
     @Test
-    fun `widening never runs off the screen either`() {
-        val narrow = 200.dp
-        val bounds = capsuleBounds(CapsuleSize.Compact, hole(centerX = 100.dp), narrow, STATUS_BAR)
-
-        assertTrue(bounds.width <= narrow - IslandMetrics.edgeMargin * 2)
-    }
-
-    @Test
-    fun `opening is never narrower than widening`() {
-        val wide = hole(width = 96.dp)
-        val compact = capsuleBounds(CapsuleSize.Compact, wide, SCREEN, STATUS_BAR)
-        val expanded = capsuleBounds(CapsuleSize.Expanded, wide, SCREEN, STATUS_BAR)
-
-        assertTrue(expanded.width >= compact.width)
-    }
-
-    @Test
     fun `the opened panel grows downward and leaves the collapsed part alone`() {
         val idle = capsuleBounds(CapsuleSize.Idle, hole(), SCREEN, STATUS_BAR)
         val expanded = capsuleBounds(CapsuleSize.Expanded, hole(), SCREEN, STATUS_BAR)
 
         assertEquals(idle.height + IslandMetrics.expandedTextHeight, expanded.height)
-        assertEquals(idle.top, expanded.top)
+        // Its top is the side gap, which a camera right at the edge pushes down to the floor.
+        assertEquals(expandedMargin(idle.top), expanded.top)
     }
 
     @Test
@@ -137,19 +137,13 @@ class IslandGeometryTest {
     }
 
     @Test
-    fun `a forced width is the resting one, not a cap on the widened one`() {
+    fun `a forced width is the resting one, not the opened one`() {
         val forced = IslandPlacement(width = 100.dp)
         val idle = capsuleBounds(CapsuleSize.Idle, hole(), SCREEN, STATUS_BAR, placement = forced)
-        val compact = capsuleBounds(
-            CapsuleSize.Compact,
-            hole(),
-            SCREEN,
-            STATUS_BAR,
-            placement = forced,
-        )
+        val opened = capsuleBounds(CapsuleSize.Expanded, hole(), SCREEN, STATUS_BAR, placement = forced)
 
         assertEquals(100.dp, idle.width)
-        assertTrue("a narrow pill still has to be readable", compact.width > idle.width)
+        assertTrue(opened.width > idle.width)
     }
 
     @Test
@@ -179,6 +173,27 @@ class IslandGeometryTest {
 
         assertTrue(moved.left + moved.width <= SCREEN - IslandMetrics.edgeMargin)
         assertEquals(0.dp, moved.top)
+    }
+
+    @Test
+    fun `over an app the island is a ring just round the camera, centred on it`() {
+        val camera = hole(centerX = 200.dp, centerY = 25.dp, width = 29.dp, height = 29.dp)
+        val ring = capsuleBounds(CapsuleSize.Ring, camera, SCREEN, STATUS_BAR)
+
+        val expected = 29.dp + (IslandMetrics.ringGap + IslandMetrics.ringStroke) * 2
+        assertEquals(expected, ring.width)
+        assertEquals(expected, ring.height)
+        assertEquals(200.dp, ring.left + ring.width / 2)
+        assertEquals(25.dp, ring.top + ring.height / 2)
+    }
+
+    @Test
+    fun `the user's capsule size does not stretch the ring`() {
+        val forced = IslandPlacement(width = 200.dp, height = 60.dp)
+        val ring = capsuleBounds(CapsuleSize.Ring, hole(), SCREEN, STATUS_BAR, placement = forced)
+
+        assertEquals(ring.width, ring.height)
+        assertTrue(ring.width < 60.dp)
     }
 
     /** The camera hole itself, the way `rememberCutoutMetrics` reports it. */

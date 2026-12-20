@@ -126,8 +126,9 @@ fun WidgetPickerDialog(
                     item {
                         Text(
                             text = stringResource(R.string.home_widget_picker_native),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            // Never below the rows it heads: titleLarge over bodyLarge, in body ink (G4).
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(
                                 start = Palvera.space.md,
                                 top = Palvera.space.sm,
@@ -143,8 +144,9 @@ fun WidgetPickerDialog(
                     item {
                         Text(
                             text = stringResource(R.string.home_widget_picker_apps),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            // Never below the rows it heads: titleLarge over bodyLarge, in body ink (G4).
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(
                                 start = Palvera.space.md,
                                 top = Palvera.space.lg,

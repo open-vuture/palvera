@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.openvuture.palvera.R
-import com.openvuture.palvera.data.SlideshowInterval
 import com.openvuture.palvera.data.SlideshowTrigger
 import com.openvuture.palvera.data.TurnSensitivity
 import com.openvuture.palvera.data.WallpaperOrientation
@@ -13,7 +12,7 @@ import com.openvuture.palvera.data.WallpaperTarget
 import com.openvuture.palvera.ui.theme.Palvera
 
 /** A feature needing explanation is a FeatureRow (On/Off) with its options below once on. */
-fun LazyListScope.wallpaperSection(context: SettingsContext, onOpenGallery: (SettingsSection) -> Unit) {
+fun LazyListScope.wallpaperSection(context: SettingsContext, onOpenPage: (SettingsSection) -> Unit) {
     item {
         val wallpaper = context.settings.wallpaper
 
@@ -24,7 +23,7 @@ fun LazyListScope.wallpaperSection(context: SettingsContext, onOpenGallery: (Set
                 NavigationRow(
                     title = stringResource(orientation.labelRes),
                     value = pluralStringResource(R.plurals.wallpaper_picture_count, count, count),
-                    onClick = { onOpenGallery(gallery) },
+                    onClick = { onOpenPage(gallery) },
                 )
             }
 
@@ -37,17 +36,15 @@ fun LazyListScope.wallpaperSection(context: SettingsContext, onOpenGallery: (Set
                 onSelect = { target -> context.wallpaper.onChange { it.copy(target = target) } },
             )
 
-            SlideshowRows(context)
+            SlideshowRow(context, onOpenPage)
         }
     }
 
     item {
         SettingsGroup(title = stringResource(R.string.wallpaper_effects), icon = SettingsIcons.Depth) {
             LiveWallpaperRows(context)
-            if (context.settings.wallpaper.entries.isNotEmpty()) {
-                DepthEffectRows(context)
-                OutlineTransitionRows(context)
-            }
+            TransitionRows(context, onOpenPage)
+            if (context.settings.wallpaper.entries.isNotEmpty()) DepthEffectRows(context)
         }
     }
 }
@@ -55,13 +52,13 @@ fun LazyListScope.wallpaperSection(context: SettingsContext, onOpenGallery: (Set
 /** Palvera's own engine, and once it is up, how far the phone leans before the picture turns. */
 @Composable
 private fun LiveWallpaperRows(context: SettingsContext) {
-    // The system preview turns it on, and only another wallpaper turns it off.
+    // The system preview turns it on; a still written to the home screen turns it off.
     FeatureRow(
         title = stringResource(R.string.wallpaper_live),
         explanation = listOf(stringResource(R.string.wallpaper_live_explain_engine), stringResource(R.string.wallpaper_live_explain_what)),
         isOn = context.wallpaper.liveActive,
         onTurnOn = context.wallpaper.onLiveWallpaper,
-        onTurnOff = null,
+        onTurnOff = context.wallpaper.onTurnOffLive,
     )
     if (!context.wallpaper.liveActive) return
     PopoutChoice(
@@ -74,64 +71,23 @@ private fun LiveWallpaperRows(context: SettingsContext) {
     )
 }
 
-/** Only offered once one orientation has more than one picture to turn through. */
+/** Only offered once one orientation has more than one picture to turn through; its options live on its own page. */
 @Composable
-private fun SlideshowRows(context: SettingsContext) {
+private fun SlideshowRow(context: SettingsContext, onOpenPage: (SettingsSection) -> Unit) {
     val wallpaper = context.settings.wallpaper
     if (WallpaperOrientation.entries.none { wallpaper.entriesFor(it).size > 1 }) return
-
-    val isOn = wallpaper.trigger != SlideshowTrigger.Off
-    FeatureRow(
+    FeaturePageRow(
         title = stringResource(R.string.wallpaper_slideshow),
-        explanation = listOf(
-            stringResource(R.string.wallpaper_slideshow_explain),
-            stringResource(R.string.wallpaper_slideshow_explain_at_home),
-            stringResource(R.string.wallpaper_slideshow_explain_timer),
-            stringResource(R.string.wallpaper_slideshow_explain_experimental),
-        ),
-        isOn = isOn,
-        onTurnOn = { context.wallpaper.onChange { it.copy(trigger = SlideshowTrigger.Interval) } },
-        onTurnOff = { context.wallpaper.onChange { it.copy(trigger = SlideshowTrigger.Off) } },
+        explanation = slideshowExplanation(),
+        isOn = wallpaper.trigger != SlideshowTrigger.Off,
+        onTurnOn = { turnOnSlideshow(context) },
+        onOpenPage = { onOpenPage(SettingsSection.Slideshow) },
         // Not finished yet: said on the row so nobody takes it for done.
-        badge = stringResource(R.string.settings_badge_experimental),
+        experimental = true,
     )
-    if (!isOn) return
-
-    PopoutChoice(
-        title = stringResource(R.string.wallpaper_slideshow_changes),
-        options = SLIDESHOW_TRIGGERS,
-        selected = wallpaper.trigger,
-        labelOf = { stringResource(it.shortRes) },
-        onSelect = { trigger -> context.wallpaper.onChange { it.copy(trigger = trigger) } },
-    )
-    if (wallpaper.trigger == SlideshowTrigger.Interval) {
-        PopoutChoice(
-            title = stringResource(R.string.wallpaper_slideshow_every),
-            options = SlideshowInterval.entries,
-            selected = wallpaper.interval,
-            labelOf = { stringResource(it.shortRes) },
-            onSelect = { every -> context.wallpaper.onChange { it.copy(interval = every) } },
-        )
-    }
-    SwitchRow(
-        title = stringResource(R.string.wallpaper_shuffle),
-        checked = wallpaper.shuffle,
-        onChange = { on -> context.wallpaper.onChange { it.copy(shuffle = on) } },
-    )
-    // Only once there is a video to take or leave.
-    if (wallpaper.entries.any { it.isVideo }) {
-        SwitchRow(
-            title = stringResource(R.string.wallpaper_include_videos),
-            checked = wallpaper.includeLive,
-            onChange = { on -> context.wallpaper.onChange { it.copy(includeLive = on) } },
-        )
-    }
 }
 
 private val GALLERIES = listOf(
     WallpaperOrientation.Portrait to SettingsSection.PortraitGallery,
     WallpaperOrientation.Landscape to SettingsSection.LandscapeGallery,
 )
-
-/** Off is the slideshow's own row; these are the ways it can run once it is on. */
-private val SLIDESHOW_TRIGGERS = listOf(SlideshowTrigger.OnHomeReturn, SlideshowTrigger.Interval)

@@ -14,6 +14,7 @@ import com.openvuture.palvera.data.WallpaperTarget
 import com.openvuture.palvera.launcher.IconPack
 import com.openvuture.palvera.launcher.InstalledApp
 import com.openvuture.palvera.launcher.SearchResult
+import com.openvuture.palvera.launcher.live.TransitionPlayer
 import com.openvuture.palvera.launcher.svg.LucideIcon
 import com.openvuture.palvera.ui.DepthState
 import com.openvuture.palvera.ui.FontTarget
@@ -93,10 +94,12 @@ data class WallpaperActions(
     /** Whether Palvera's live wallpaper is up, and the system preview that turns it on. */
     val liveActive: Boolean,
     val onLiveWallpaper: () -> Unit,
+    val onTurnOffLive: () -> Unit,
     val depth: DepthState,
     val onRecomputeDepth: () -> Unit,
     /** Asks for notifications if they are not allowed yet, so preparing pictures can show its progress. */
     val onAskNotifications: () -> Unit,
+    val playTransition: TransitionPlayer,
 )
 
 /** One screen per thing to change; root tiles show the title alone. */
@@ -128,4 +131,7 @@ enum class SettingsSection(
     /** One orientation's pictures and videos, full screen, reached from the Wallpaper page. */
     PortraitGallery(R.string.wallpaper_orientation_portrait, SettingsIcons.Portrait, inRoot = false, parent = Wallpaper),
     LandscapeGallery(R.string.wallpaper_orientation_landscape, SettingsIcons.Landscape, inRoot = false, parent = Wallpaper),
+    Transitions(R.string.wallpaper_transitions, SettingsIcons.Transitions, inRoot = false, parent = Wallpaper),
+    Slideshow(R.string.wallpaper_slideshow, SettingsIcons.Slideshow, badgeRes = R.string.settings_badge_experimental, inRoot = false, parent = Wallpaper),
+    DrawerOrder(R.string.drawer_arrange, SettingsIcons.Drawer, inRoot = false, parent = Drawer),
 }

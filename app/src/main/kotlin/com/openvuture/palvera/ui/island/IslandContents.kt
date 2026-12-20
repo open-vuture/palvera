@@ -41,10 +41,15 @@ data class IslandActions(
     val onPlayPause: () -> Unit,
     val onNext: () -> Unit,
     val onPrevious: () -> Unit,
-    val onSeek: (Long) -> Unit,
     val onOpen: (IslandEvent) -> Unit,
-    /** A swipe up on the opened panel: the next notification, or the source muted until unlock. */
+    /** A swipe up on the opened panel: a notification goes, a standing page is muted until unlock. */
     val onSwipeAway: (key: String) -> Unit,
+    /** A tap outside the opened panel: it closes, and what it showed counts as read. */
+    val onDismiss: () -> Unit,
+    /** Two quick taps where the camera is: runs whatever the camera double tap gesture is bound to. */
+    val onCameraDoubleTap: () -> Unit = {},
+    /** A sideways swipe on the island: plus one is the next page, minus one the previous. */
+    val onTurnPage: (Int) -> Unit = {},
 )
 
 /** The glyph on the left of the camera. An app's own artwork wherever there is one. */
@@ -87,61 +92,10 @@ fun IslandLeading(event: IslandEvent, size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-/** The one line the widened capsule shows. Never two: the capsule is a glance, not a card. */
-@Composable
-fun IslandLine(event: IslandEvent, modifier: Modifier = Modifier) {
-    val style = MaterialTheme.typography.labelMedium
-    val color = MaterialTheme.colorScheme.onSurface
-
-    when (val content = event.content) {
-        is IslandContent.Media -> ScrollingText(
-            text = content.nowPlaying.title,
-            style = style,
-            color = color,
-            modifier = modifier,
-        )
-
-        is IslandContent.Notification -> Text(
-            text = content.title.ifBlank { content.text }.ifBlank { content.appLabel },
-            style = style,
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = modifier,
-        )
-
-        is IslandContent.Charging -> Text(
-            text = chargingLine(content),
-            style = style,
-            color = color,
-            maxLines = 1,
-            modifier = modifier,
-        )
-
-        is IslandContent.Alarm -> Text(
-            text = alarmLine(content.triggerAtMillis),
-            style = style,
-            color = color,
-            maxLines = 1,
-            modifier = modifier,
-        )
-    }
-}
-
 /** The small mark on the right of the camera: the state, in as few characters as it takes. */
 @Composable
-fun IslandTrailing(
-    event: IslandEvent,
-    waiting: Int,
-    expanded: Boolean,
-    modifier: Modifier = Modifier,
-) {
+fun IslandTrailing(event: IslandEvent, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (waiting > 0 && !expanded) {
-            WaitingCount(waiting)
-            Spacer(Modifier.width(Palvera.space.xs))
-        }
-
         when (val content = event.content) {
             is IslandContent.Media -> PlaybackDot(content.nowPlaying.isPlaying)
 
@@ -177,24 +131,6 @@ private fun PlaybackDot(isPlaying: Boolean) {
             .clip(CircleShape)
             .background(if (isPlaying) accent else MaterialTheme.colorScheme.outline),
     )
-}
-
-@Composable
-private fun WaitingCount(waiting: Int) {
-    Box(
-        Modifier
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary)
-            .padding(horizontal = Palvera.space.xs),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = "+$waiting",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onPrimary,
-            maxLines = 1,
-        )
-    }
 }
 
 @Composable

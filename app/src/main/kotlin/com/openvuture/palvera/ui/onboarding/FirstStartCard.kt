@@ -17,11 +17,23 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.openvuture.palvera.R
@@ -35,7 +47,6 @@ import com.openvuture.palvera.ui.settings.SettingsIcons
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -58,8 +69,10 @@ fun FirstStartCard(
     titleEnd: (@Composable () -> Unit)? = null,
     /** What the card lets the user pick, under its sentences. */
     options: (@Composable () -> Unit)? = null,
-    /** A round X in the card's top corner, for a card whose two buttons are both ways onward. */
+    /** An X in the card's top corner, for a card whose two buttons are both ways onward. */
     onClose: (() -> Unit)? = null,
+    /** The X counts these seconds down before it closes. */
+    closeLockedSeconds: Int = 0,
 ) {
     Box(
         modifier = Modifier
@@ -74,7 +87,7 @@ fun FirstStartCard(
                     // Narrowed by the X on both sides, so it stays centred and never runs under it.
                     val beside = if (onClose != null) GridMetrics.minimumTouchTarget else 0.dp
                     Wordmark(Modifier.fillMaxWidth().padding(top = Palvera.space.sm, start = beside, end = beside))
-                    onClose?.let { CornerClose(it, Modifier.align(Alignment.TopEnd)) }
+                    onClose?.let { CornerClose(it, closeLockedSeconds, Modifier.align(Alignment.TopEnd)) }
                 }
             },
             title = { Text(title) },
@@ -99,19 +112,37 @@ fun FirstStartCard(
 
 /** Filled like the card's other buttons (never a bare glyph on the plate), 40dp inside a 48dp touch area. */
 @Composable
-private fun CornerClose(onClose: () -> Unit, modifier: Modifier = Modifier) {
+private fun CornerClose(onClose: () -> Unit, lockedSeconds: Int, modifier: Modifier = Modifier) {
+    var secondsLeft by rememberSaveable { mutableIntStateOf(lockedSeconds) }
+    // Counts only while Palvera is in front, so a page opened from the card does not eat the wait.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (secondsLeft > 0) {
+                delay(ONE_SECOND_MS)
+                secondsLeft--
+            }
+        }
+    }
+    val locked = secondsLeft > 0
+    val label = if (locked) pluralStringResource(R.plurals.support_note_close_in, secondsLeft, secondsLeft) else stringResource(R.string.common_close)
     Box(
         modifier = modifier
             .size(GridMetrics.minimumTouchTarget)
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClose),
+            .clip(MaterialTheme.shapes.small)
+            .clickable(enabled = !locked, role = Role.Button, onClickLabel = label, onClick = onClose)
+            .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            modifier = Modifier.size(CLOSE_SIZE).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
+            modifier = Modifier.size(CLOSE_SIZE).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surface),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(SettingsIcons.Close, contentDescription = stringResource(R.string.common_close), modifier = Modifier.size(CLOSE_GLYPH))
+            if (locked) {
+                Text(secondsLeft.toString(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Icon(SettingsIcons.Close, contentDescription = null, modifier = Modifier.size(CLOSE_GLYPH))
+            }
         }
     }
 }
@@ -163,3 +194,4 @@ private const val CARD_SCRIM = 0.85f
 private val WORDMARK_WIDTH = 240.dp
 private val CLOSE_SIZE = 40.dp
 private val CLOSE_GLYPH = 20.dp
+private const val ONE_SECOND_MS = 1_000L

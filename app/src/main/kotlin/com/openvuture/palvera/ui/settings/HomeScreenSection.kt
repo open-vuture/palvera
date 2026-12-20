@@ -3,6 +3,8 @@ package com.openvuture.palvera.ui.settings
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.res.stringResource
 import com.openvuture.palvera.R
+import com.openvuture.palvera.data.AlphabetIconSize
+import com.openvuture.palvera.data.DrawerSpacing
 import com.openvuture.palvera.data.Hand
 
 /** Layout and icon size are one subject, so they share one submenu. */
@@ -31,6 +33,20 @@ private fun LazyListScope.alphabet(context: SettingsContext) {
                     onChange = { value ->
                         context.onChange { it.copy(alphabet = it.alphabet.copy(alwaysVisible = value)) }
                     },
+                )
+                SegmentedChoice(
+                    title = stringResource(R.string.settings_alphabet_icon_size),
+                    options = AlphabetIconSize.entries,
+                    selected = alphabet.iconSize,
+                    labelOf = { stringResource(it.labelRes) },
+                    onSelect = { size -> context.onChange { it.copy(alphabet = it.alphabet.copy(iconSize = size)) } },
+                )
+                SegmentedChoice(
+                    title = stringResource(R.string.drawer_spacing),
+                    options = DrawerSpacing.entries,
+                    selected = alphabet.spacing,
+                    labelOf = { stringResource(it.labelRes) },
+                    onSelect = { choice -> context.onChange { it.copy(alphabet = it.alphabet.copy(spacing = choice)) } },
                 )
             }
         }

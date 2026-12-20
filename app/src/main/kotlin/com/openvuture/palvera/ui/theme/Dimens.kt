@@ -110,6 +110,12 @@ object GestureMetrics {
 
     val edgeSwipeTravel: Dp = 120.dp
 
+    /** A thumb's reach into a corner; larger squares would take plain swipes up and down near the edges. */
+    val cornerSquare: Dp = 80.dp
+
+    /** Enough travel for the angle to mean something; the touch slop alone is a few pixels of jitter. */
+    val cornerDecideTravel: Dp = 24.dp
+
     /** px/s; low because a flick is how anyone opens a drawer. */
     const val FLING_VELOCITY = 400f
 
@@ -133,17 +139,32 @@ object GestureMetrics {
 
     /** The bottom share a swipe up may not start in; gesture navigation's swipe home lives there. */
     const val SWIPE_UP_BOTTOM_FRACTION = 0.1f
+
+    /** A double tap and drag this long runs a slider through its whole range. */
+    val holdDragRange: Dp = 240.dp
+
+    /** A second press held this long is a hold: longer than a tap's press, well under a long press. */
+    const val HOLD_ARM_MS = 180L
 }
 
 /** Overlay windows get touches on the cutout, so the capsule is sized to the hole. */
 object IslandMetrics {
 
-    /** A fixed decision: camera hole sizes disagree across sources. Width follows the camera. */
-    val collapsedHeight: Dp = 48.dp
+    /** A fixed decision: camera hole sizes disagree across sources. A Pixel's 29dp hole plus the 3.5dp running line on both sides, and air. */
+    val collapsedHeight: Dp = 46.dp
 
 
-    /** Room for a 16dp glyph or a battery percentage plus padding; less clipped the number. */
-    val flank: Dp = 48.dp
+    /** Over other apps the resting island is only this accent ring round the camera, thin on purpose. */
+    val ringStroke: Dp = 1.5.dp
+
+    /** Black between the camera and the ring, so the ring reads as round the hole and not on it. */
+    val ringGap: Dp = 1.dp
+
+    /** The ring's hole where the screen has no camera cutout. */
+    val ringFallbackHole: Dp = 12.dp
+
+    /** Room for a 16dp glyph or "100%" plus padding; 48dp clipped "100%" to "10..." (2026-12-19). */
+    val flank: Dp = 56.dp
 
     /** What the capsule is when there is no cutout to hug: a plain pill, centred. */
     val minimumWidth: Dp = 96.dp
@@ -154,11 +175,8 @@ object IslandMetrics {
     /** Kept clear of the screen's own edges, so the capsule never bleeds off the side. */
     val edgeMargin: Dp = 12.dp
 
-    /** Widened width derives from this, not a screen share that ignores camera width. */
-    val compactTextWidth: Dp = 80.dp
-
-    /** The opened panel, which grows downward out of the capsule rather than replacing it. */
-    val expandedWidth: Dp = 340.dp
+    /** The opened panel's least gap to the screen's sides and top, for a camera that sits at the very edge. */
+    val expandedMinMargin: Dp = 4.dp
 
     /** Only the player needs this height; other panels stay compact. */
     val expandedMediaHeight: Dp = 148.dp
@@ -166,10 +184,18 @@ object IslandMetrics {
     /** Everything else: a line, a second line under it, and the air around them. */
     val expandedTextHeight: Dp = 72.dp
 
+    /** Room under the panel for the page dots, when there is more than one page. */
+    val pageDotsHeight: Dp = 24.dp
+
+    val pageDot: Dp = 6.dp
+
     /** The artwork or glyph inside the resting capsule, either side of the camera. */
     val glyph: Dp = 16.dp
 
     val expandedArtwork: Dp = 56.dp
+
+    /** The player's keys: smaller than a home widget's, they sit in a panel under the camera. */
+    val playerButton: Dp = 40.dp
 }
 
 object DrawerMetrics {

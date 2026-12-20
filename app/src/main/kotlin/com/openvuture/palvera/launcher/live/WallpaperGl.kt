@@ -18,8 +18,11 @@ import android.view.Surface
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+/** The change shaders' sources from the APK; a missing one leaves its changes a plain cut. */
+internal class ChangeShaderSources(val outline: String?, val change: String?, val ascii: String?)
+
 /** GL producer for stills and video, one thread only; a canvas would lock out the video decoder. */
-internal class WallpaperGl(surface: Surface, outlineSource: String?) {
+internal class WallpaperGl(surface: Surface, sources: ChangeShaderSources) {
 
     private val display: EGLDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
     private val context: EGLContext
@@ -27,6 +30,8 @@ internal class WallpaperGl(surface: Surface, outlineSource: String?) {
     private val stillProgram: Int
     private val videoProgram: Int
     private val outline: OutlineProgram?
+    private val change: ChangeProgram?
+    private val ascii: AsciiProgram?
 
     val tilt: TiltLayer
     private val textures = IntArray(TEXTURES)
@@ -35,15 +40,21 @@ internal class WallpaperGl(surface: Surface, outlineSource: String?) {
     private val freezeBuffer = IntArray(1)
     private val videoTexture get() = textures[VIDEO]
 
-    /** The still on screen; the other one, `1 - front`, takes the next picture of an outline. */
+    /** The still on screen; the other one, `1 - front`, takes the next picture of a change. */
     private var front = STILL_A
 
     val canOutline: Boolean get() = outline != null
+    val canAnimatePlain: Boolean get() = change != null
+    val canAscii: Boolean get() = ascii != null
+
+    /** The longest texture edge this GPU takes; the glyph atlas is sized to stay within it. */
+    val maxTextureSize: Int
+    val canAnimate: Boolean get() = change != null || outline != null || ascii != null
 
     init {
         val version = IntArray(2)
         check(EGL14.eglInitialize(display, version, 0, version, 1)) { "eglInitialize failed: ${EGL14.eglGetError()}" }
-        // ES 3 for the outline shader; if a window surface is refused, ES 2 is tried once.
+        // ES 3 for the change shaders; if a window surface is refused, ES 2 is tried once.
         val es3 = createOn(surface, EGLExt.EGL_OPENGL_ES3_BIT_KHR, 3)
         val chosen = es3 ?: checkNotNull(createOn(surface, EGL14.EGL_OPENGL_ES2_BIT, 2)) {
             "no EGL config, context or window surface for the wallpaper: ${EGL14.eglGetError()}"
@@ -55,21 +66,27 @@ internal class WallpaperGl(surface: Surface, outlineSource: String?) {
 
         stillProgram = GlShaders.link(VERTEX_SHADER, STILL_FRAGMENT)
         videoProgram = GlShaders.link(VERTEX_SHADER, VIDEO_FRAGMENT)
-        outline = if (contextVersion >= 3 && outlineSource != null) {
-            try {
-                OutlineProgram(outlineSource)
-            } catch (e: IllegalStateException) {
-                Log.w(TAG, "the outline shader does not build on this device", e)
-                null
-            }
-        } else {
-            null
-        }
+        outline = buildIf(contextVersion, sources.outline, "outline", ::OutlineProgram)
+        change = buildIf(contextVersion, sources.change, "change", ::ChangeProgram)
+        ascii = buildIf(contextVersion, sources.ascii, "ascii", ::AsciiProgram)
         tilt = TiltLayer()
+        maxTextureSize = IntArray(1).also { GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, it, 0) }[0]
         GLES20.glGenTextures(TEXTURES, textures, 0)
         for (index in listOf(STILL_A, STILL_A + 1, FIELD, ORDER)) configure(GLES20.GL_TEXTURE_2D, textures[index])
         configure(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textures[VIDEO])
+        // Read texel by texel: a filter would blend glyph indices and neighbouring glyphs.
+        for (index in listOf(CELLS, ATLAS)) configure(GLES20.GL_TEXTURE_2D, textures[index], GLES20.GL_NEAREST)
         GLES20.glGenFramebuffers(1, freezeBuffer, 0)
+    }
+
+    private fun <T> buildIf(contextVersion: Int, source: String?, name: String, build: (String) -> T): T? {
+        if (contextVersion < 3 || source == null) return null
+        return try {
+            build(source)
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "the $name shader does not build on this device", e)
+            null
+        }
     }
 
     private class Chosen(val context: EGLContext, val window: EGLSurface, val version: Int)
@@ -130,6 +147,28 @@ internal class WallpaperGl(surface: Surface, outlineSource: String?) {
         upload(textures[ORDER], order)
     }
 
+    /** The next picture goes into the still that is not on screen, for a plain change. */
+    fun beginChange(next: Bitmap) = upload(textures[1 - front], next)
+
+    /** The next picture goes into the still that is not on screen, with the cells and glyphs of an ASCII change. */
+    fun beginAscii(next: Bitmap, cells: Bitmap, atlas: Bitmap) {
+        upload(textures[1 - front], next)
+        upload(textures[CELLS], cells)
+        upload(textures[ATLAS], atlas)
+    }
+
+    fun drawAscii(plan: AsciiPlan, progress: Float) {
+        GLES20.glViewport(0, 0, plan.width, plan.height)
+        checkNotNull(ascii).draw(textures[front], textures[1 - front], textures[CELLS], textures[ATLAS], plan, progress)
+        swap()
+    }
+
+    fun drawPlainChange(plan: PlainChangePlan, easedProgress: Float) {
+        GLES20.glViewport(0, 0, plan.width, plan.height)
+        checkNotNull(change).draw(textures[front], textures[1 - front], plan, easedProgress)
+        swap()
+    }
+
     fun drawOutline(plan: OutlinePlan, progress: Float) {
         GLES20.glViewport(0, 0, plan.width, plan.height)
         checkNotNull(outline).draw(textures[front], textures[1 - front], textures[FIELD], textures[ORDER], plan, progress)
@@ -137,10 +176,10 @@ internal class WallpaperGl(surface: Surface, outlineSource: String?) {
     }
 
     /** Shows the new picture plainly and shrinks the old textures to 1 px to free graphics memory. */
-    fun endOutline(width: Int, height: Int) {
+    fun endChange(width: Int, height: Int) {
         front = 1 - front
         drawFront(width, height)
-        for (texture in intArrayOf(textures[1 - front], textures[FIELD], textures[ORDER])) shrink(texture)
+        for (texture in intArrayOf(textures[1 - front], textures[FIELD], textures[ORDER], textures[CELLS], textures[ATLAS])) shrink(texture)
     }
 
     private fun shrink(texture: Int) {
@@ -218,6 +257,8 @@ internal class WallpaperGl(surface: Surface, outlineSource: String?) {
 
     fun release() {
         outline?.release()
+        change?.release()
+        ascii?.release()
         tilt.release()
         GLES20.glDeleteTextures(TEXTURES, textures, 0)
         GLES20.glDeleteFramebuffers(1, freezeBuffer, 0)
@@ -259,21 +300,23 @@ internal class WallpaperGl(surface: Surface, outlineSource: String?) {
         return if (EGL14.eglChooseConfig(display, attributes, 0, configs, 0, 1, count, 0) && count[0] > 0) configs[0] else null
     }
 
-    private fun configure(target: Int, texture: Int) {
+    private fun configure(target: Int, texture: Int, filter: Int = GLES20.GL_LINEAR) {
         GLES20.glBindTexture(target, texture)
-        GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_MIN_FILTER, filter)
+        GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_MAG_FILTER, filter)
         GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
         GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
     }
 
     private companion object {
         const val TAG = "WallpaperGl"
-        const val TEXTURES = 5
+        const val TEXTURES = 7
         const val STILL_A = 0
         const val VIDEO = 2
         const val FIELD = 3
         const val ORDER = 4
+        const val CELLS = 5
+        const val ATLAS = 6
         const val MATRIX_SIZE = 16
         const val CHANNEL = 255f
         val FULL_SCREEN = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)

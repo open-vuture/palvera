@@ -119,14 +119,18 @@ class FirstStartLaunchers(
 
     fun updateNote(onOpenPage: (String) -> Unit, supportUrl: String) = UpdateNoteActions(
         versionName = BuildConfig.VERSION_NAME,
-        onClose = { flow.closeUpdateNote(facts()) },
-        onWhatsNew = {
-            flow.closeUpdateNote(facts())
-            onOpenPage(CHANGELOG_URL)
-        },
+        onClose = { flow.closeUpdateNote() },
+        // The note stays open behind the page; only its X leads on to the support note.
+        onWhatsNew = { onOpenPage(CHANGELOG_URL) },
+        onGithub = { onOpenPage(GITHUB_URL) },
+        onSupportClose = { flow.closeSupportNote(facts()) },
         onSupport = {
-            flow.closeUpdateNote(facts())
+            flow.closeSupportNote(facts())
             onOpenPage(supportUrl)
+        },
+        onShop = {
+            flow.closeSupportNote(facts())
+            onOpenPage(SHOP_URL)
         },
         onNetworkNotNow = { flow.closeNetworkNote() },
         onNetworkSettings = {
@@ -199,5 +203,7 @@ class FirstStartLaunchers(
     private companion object {
         const val TAG = "FirstStart"
         const val CHANGELOG_URL = "https://openvuture.com/en/projects/palvera/changelog/"
+        const val GITHUB_URL = "https://github.com/open-vuture/palvera"
+        const val SHOP_URL = "https://openvuture.com/en/shop/"
     }
 }

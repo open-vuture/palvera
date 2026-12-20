@@ -29,6 +29,10 @@ object WallpaperTransitionClock {
         return ++announcements
     }
 
+    /** Whether the user picked [entryId] and it has not been drawn yet: only such a change plays an effect. */
+    @Synchronized
+    fun isAnnounced(entryId: String): Boolean = entryId == announcedId
+
     /** Drops an announced change the engine never drew, unless a newer one was announced since. */
     @Synchronized
     fun giveUp(ticket: Int) {

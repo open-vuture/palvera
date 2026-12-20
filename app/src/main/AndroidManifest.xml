@@ -29,6 +29,9 @@
     <!-- The timer widget's end is a notification; asked on Android 13+ when a timer starts. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Normal permission: a gesture starts a timer in the clock app. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
     <!-- Appop the user grants in settings; lint wrongly takes it for system-only. -->
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"

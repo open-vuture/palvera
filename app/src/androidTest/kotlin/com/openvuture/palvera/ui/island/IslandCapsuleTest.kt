@@ -3,6 +3,7 @@ package com.openvuture.palvera.ui.island
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,39 +27,31 @@ class IslandCapsuleTest {
 
     @Test
     fun theOpenedPlayerShowsTheTrackAndItsControls() {
-        capsule(IslandState.Expanded(mediaEvent(), waiting = 0))
+        capsule(IslandState.Expanded(mediaEvent(), page = 0, pages = 1, arrivedAt = 0L))
 
         compose.onNodeWithText("Beside the Sea").assertIsDisplayed()
         compose.onNodeWithText("The Reference Band").assertIsDisplayed()
     }
 
     @Test
-    fun theWidenedCapsuleShowsTheTrackOnOneLine() {
-        capsule(IslandState.Compact(mediaEvent(), waiting = 0))
-
-        compose.onNodeWithText("Beside the Sea").assertIsDisplayed()
-    }
-
-    @Test
     fun theRestingCapsuleSaysNothingItDoesNotHaveRoomFor() {
-        capsule(IslandState.Idle(mediaEvent()))
+        capsule(IslandState.Idle(mediaEvent(), page = 0, pages = 1, arrivedAt = 0L))
 
         // Resting never shows a title: there is no room beside the camera, and a clipped one reads as a bug.
         compose.onNodeWithText("Beside the Sea").assertDoesNotExist()
     }
 
     @Test
-    fun aQueuedEventIsCountedOnTheCapsule() {
-        capsule(IslandState.Compact(chargingEvent(), waiting = 2))
+    fun anOpenedIslandWithSeveralPagesSaysWhichOneIsOnShow() {
+        capsule(IslandState.Expanded(chargingEvent(), page = 1, pages = 3, arrivedAt = 0L))
 
-        compose.onNodeWithText("+2").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Page 2 of 3").assertIsDisplayed()
     }
 
     @Test
     fun chargingSaysTheLevelWithoutBeingOpened() {
-        capsule(IslandState.Compact(chargingEvent(), waiting = 0))
+        capsule(IslandState.Idle(chargingEvent(), page = 0, pages = 1, arrivedAt = 0L))
 
-        compose.onNodeWithText("Charging 67%").assertIsDisplayed()
         compose.onNodeWithText("67%").assertIsDisplayed()
     }
 
@@ -120,8 +113,8 @@ class IslandCapsuleTest {
         onPlayPause = {},
         onNext = {},
         onPrevious = {},
-        onSeek = {},
         onOpen = {},
         onSwipeAway = {},
+        onDismiss = {},
     )
 }

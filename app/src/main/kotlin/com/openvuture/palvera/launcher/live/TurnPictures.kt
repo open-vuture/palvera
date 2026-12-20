@@ -5,7 +5,6 @@ import com.openvuture.palvera.data.WallpaperEntry
 import com.openvuture.palvera.data.WallpaperOrientation
 import com.openvuture.palvera.data.WallpaperSettings
 import com.openvuture.palvera.launcher.WallpaperLibrary
-import com.openvuture.palvera.launcher.WallpaperRotation
 import com.openvuture.palvera.launcher.WallpaperSetter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -61,6 +60,13 @@ internal class TurnPictures(private val library: WallpaperLibrary, private val s
         generation++
     }
 
+    /** Hidden for a while: both pictures leave the GPU and come back with the next prepare. */
+    fun release(canvas: WallpaperGl) {
+        if (loaded?.first === canvas) canvas.tilt.unload()
+        loaded = null
+        generation++
+    }
+
     /** A turn put a video frame over the stills: they are loaded again for the next one. */
     fun overwritten() {
         loaded = loaded?.let { it.first to null }
@@ -94,7 +100,7 @@ internal fun turnStills(wallpaper: WallpaperSettings): Pair<WallpaperEntry, Wall
 
 /** [entry] fitted to [width] x [height] exactly as the engine fits it. Off the calling thread for the fitting. */
 internal suspend fun fitStill(library: WallpaperLibrary, setter: WallpaperSetter, entry: WallpaperEntry, width: Int, height: Int): Bitmap? {
-    val source = library.load(entry.id, maxOf(width, height) * WallpaperRotation.SOURCE_HEADROOM) ?: return null
+    val source = library.loadFor(entry, width, height) ?: return null
     return withContext(Dispatchers.Default) {
         try {
             setter.render(source, entry, width, height)

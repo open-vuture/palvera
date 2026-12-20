@@ -1,9 +1,10 @@
 package com.openvuture.palvera.launcher.live
 
-/** What decides whether a wallpaper change may run as an outline; read before anything is loaded. */
+/** What decides whether a wallpaper change may be animated at all; read before anything is loaded. */
 internal data class ChangeFacts(
-    val outlineOn: Boolean,
-    val canOutline: Boolean,
+    val canAnimate: Boolean,
+    /** A slideshow or any other change the user did not pick cuts. */
+    val userPicked: Boolean,
     val visible: Boolean,
     val outgoingId: String?,
     val outgoingIsVideo: Boolean,
@@ -12,16 +13,16 @@ internal data class ChangeFacts(
     val sameShape: Boolean,
 )
 
-/** Why this change cannot be an outline, for the log; null when it can. Videos go either way. */
+/** Why this change must be a plain cut, for the log; null when it may be animated. Videos go either way. */
 @Suppress("ReturnCount")
-internal fun outlineBlocker(facts: ChangeFacts): String? {
-    if (!facts.outlineOn) return "the setting is off"
-    if (!facts.canOutline) return "no GLES 3 outline program"
+internal fun changeBlocker(facts: ChangeFacts): String? {
+    if (!facts.canAnimate) return "no GLES 3 change program"
+    if (!facts.userPicked) return "not picked by the user"
     if (!facts.visible) return "the wallpaper is not visible"
     if (facts.outgoingId == null) return "nothing was shown before"
     if (facts.outgoingId == facts.incomingId) return "same picture"
     if (!facts.sameShape) return "the surface changed shape"
-    // Its frozen frame is the outline's old picture; before the first frame there is nothing to freeze.
+    // Its frozen frame is the change's old picture; before the first frame there is nothing to freeze.
     if (facts.outgoingIsVideo && !facts.outgoingVideoHasFrame) return "the outgoing video has not drawn yet"
     return null
 }

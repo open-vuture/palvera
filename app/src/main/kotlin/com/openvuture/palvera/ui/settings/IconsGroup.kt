@@ -79,11 +79,32 @@ internal fun IconsGroup(context: SettingsContext, appearanceKey: Any) {
                 },
             )
         }
+        NotificationDotsRow(context)
     }
 
     if (pickingPack) {
         IconPackPicker(setup = icons, selected = appearance.iconPack, onDismiss = { pickingPack = false })
     }
+}
+
+/** Stored on even without access, so the dots appear as soon as Android's list says yes. */
+@Composable
+private fun NotificationDotsRow(context: SettingsContext) {
+    val hasAccess = context.island.hasNotificationAccess
+    FeatureRow(
+        title = stringResource(R.string.settings_notification_dots),
+        explanation = listOf(
+            stringResource(R.string.settings_notification_dots_what),
+            stringResource(R.string.settings_notification_dots_access),
+        ),
+        isOn = context.settings.appearance.notificationDots,
+        valueWhenOn = if (hasAccess) null else stringResource(R.string.settings_notification_dots_no_access),
+        onTurnOn = {
+            context.onChange { it.copy(appearance = it.appearance.copy(notificationDots = true)) }
+            if (!hasAccess) context.island.onRequestNotificationAccess()
+        },
+        onTurnOff = { context.onChange { it.copy(appearance = it.appearance.copy(notificationDots = false)) } },
+    )
 }
 
 /** The apps as the launcher draws them now; a slot keeps its size while its bitmap renders. */

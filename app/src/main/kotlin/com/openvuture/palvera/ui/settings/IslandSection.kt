@@ -1,6 +1,7 @@
 package com.openvuture.palvera.ui.settings
 
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.openvuture.palvera.R
 import com.openvuture.palvera.data.IslandSettings
@@ -16,10 +17,7 @@ fun LazyListScope.islandSection(context: SettingsContext) {
 
             FeatureRow(
                 title = stringResource(R.string.island_show),
-                explanation = buildList {
-                    add(stringResource(R.string.island_show_summary))
-                    if (!context.island.isServiceEnabled) add(stringResource(R.string.island_needs_service))
-                },
+                explanation = islandExplanation(context),
                 isOn = island.enabled,
                 onTurnOn = { context.enableIsland(true) },
                 onTurnOff = { context.enableIsland(false) },
@@ -67,24 +65,10 @@ fun LazyListScope.islandSection(context: SettingsContext) {
                 onTurnOn = { context.onIsland { it.copy(onLockScreen = true) } },
                 onTurnOff = { context.onIsland { it.copy(onLockScreen = false) } },
             )
-            FeatureRow(
-                title = stringResource(R.string.island_queue),
-                explanation = listOf(stringResource(R.string.island_queue_summary)),
-                isOn = island.queueEvents,
-                onTurnOn = { context.onIsland { it.copy(queueEvents = true) } },
-                onTurnOff = { context.onIsland { it.copy(queueEvents = false) } },
-            )
             SwitchRow(
                 title = stringResource(R.string.island_hide_landscape),
                 checked = island.hideInLandscape,
                 onChange = { on -> context.onIsland { it.copy(hideInLandscape = on) } },
-            )
-            PopoutChoice(
-                title = stringResource(R.string.island_open_duration),
-                options = COMPACT_SECONDS,
-                selected = island.compactSeconds,
-                labelOf = { stringResource(R.string.island_seconds, it) },
-                onSelect = { seconds -> context.onIsland { it.copy(compactSeconds = seconds) } },
             )
         }
     }
@@ -153,7 +137,7 @@ internal fun SettingsContext.onIsland(change: (IslandSettings) -> IslandSettings
 }
 
 /** Opens Android's accessibility screen instead of storing a true that would draw nothing. */
-private fun SettingsContext.enableIsland(wanted: Boolean) {
+internal fun SettingsContext.enableIsland(wanted: Boolean) {
     if (wanted && !island.isServiceEnabled) {
         island.onOpenServiceSettings()
         return
@@ -171,10 +155,6 @@ private fun SettingsContext.enableNotifications(wanted: Boolean) {
     onIsland { it.copy(showNotifications = wanted) }
 }
 
-/** The whole range the settings type allows, so the choice cannot produce an invalid value. */
-private val COMPACT_SECONDS =
-    (IslandSettings.MIN_COMPACT_SECONDS..IslandSettings.MAX_COMPACT_SECONDS step 2).toList()
-
 /** Stored width, or the range's middle to nudge from; the derived width needs the device camera. */
 private fun IslandSettings.widthOrDerived(): Int =
     widthDp.takeIf { it != IslandSettings.AUTOMATIC } ?: DEFAULT_WIDTH_DP
@@ -185,3 +165,9 @@ private fun IslandSettings.heightOrDerived(): Int =
 /** Close to what the derivation produces on a phone with a punch hole. */
 private const val DEFAULT_WIDTH_DP = 128
 private const val DEFAULT_HEIGHT_DP = 48
+
+@Composable
+internal fun islandExplanation(context: SettingsContext): List<String> = buildList {
+    add(stringResource(R.string.island_show_summary))
+    if (!context.island.isServiceEnabled) add(stringResource(R.string.island_needs_service))
+}

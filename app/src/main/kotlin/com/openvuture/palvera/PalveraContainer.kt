@@ -4,6 +4,7 @@ import android.content.Context
 import com.openvuture.palvera.data.PalveraStore
 import com.openvuture.palvera.launcher.NowPlaying
 import com.openvuture.palvera.launcher.NowPlayingSource
+import com.openvuture.palvera.launcher.phone.PhoneControls
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,6 +52,9 @@ class PalveraContainer(context: Context) {
     fun previous() = media.previous()
 
     fun seekTo(positionMs: Long) = media.seekTo(positionMs)
+
+    /** Lazy: finding the torch asks the camera service, which a widget-only process never needs. */
+    val phone by lazy { PhoneControls(appContext) }
 
     private companion object {
         /** Matches what the view model used, so closing the launcher does not restart sessions. */

@@ -74,6 +74,8 @@ import com.openvuture.palvera.ui.home.HomeGestureConfig
 import com.openvuture.palvera.ui.home.HomeGestureEvent
 import com.openvuture.palvera.ui.home.LocalSwipeFeedback
 import com.openvuture.palvera.ui.home.SwipeBulge
+import com.openvuture.palvera.ui.home.boundCorners
+import com.openvuture.palvera.ui.home.boundHoldDrags
 import com.openvuture.palvera.ui.home.cornerButtonConfig
 import com.openvuture.palvera.ui.home.homeGestures
 import com.openvuture.palvera.ui.home.rememberCutoutBounds
@@ -83,6 +85,7 @@ import com.openvuture.palvera.ui.menu.CornerMenu
 import com.openvuture.palvera.ui.menu.CornerMenuActions
 import com.openvuture.palvera.ui.menu.CornerMenuContent
 import com.openvuture.palvera.ui.menu.CornerMenuState
+import com.openvuture.palvera.ui.theme.AlphabetMetrics
 import com.openvuture.palvera.ui.theme.DrawerMetrics
 import com.openvuture.palvera.ui.theme.EdgeInset
 import com.openvuture.palvera.ui.theme.GestureMetrics
@@ -202,6 +205,7 @@ private fun BoxScope.HomeLayer(
     // A letter list left open kept the corner button hidden with nothing on screen to close it.
     LaunchedEffect(alphabet, cornerMenu.homePresses) { alphabetState.close() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { alphabetState.close() }
+    val alphabetListSize = AlphabetMetrics.listSize(state.settings.alphabet.iconSize, state.settings.alphabet.spacing)
     val entries = remember(state.visibleApps, state.customizations) {
         state.visibleApps.map { AlphabetEntry(it.app.componentKey, state.customizations.labelFor(it.app)) }
     }
@@ -210,7 +214,7 @@ private fun BoxScope.HomeLayer(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .then(if (alphabet) Modifier.alphabetGestures(alphabetState, entries, leftHanded, actions.onLaunch) else Modifier),
+            .then(if (alphabet) Modifier.alphabetGestures(alphabetState, entries, leftHanded, alphabetListSize, actions.onLaunch) else Modifier),
     ) {
         Box(modifier = Modifier.fillMaxSize().blurredBy(cornerMenu)) {
             // A hidden button closes nothing.
@@ -316,6 +320,8 @@ private fun HomeSurface(
     val doubleEdgeLeft = gestures.edgeDoubleSwipeLeft.action != GestureAction.None
     val doubleEdgeRight = gestures.edgeDoubleSwipeRight.action != GestureAction.None
     val tripleTap = gestures.tripleTap.action != GestureAction.None
+    val holdDrags = gestures.boundHoldDrags()
+    val corners = gestures.boundCorners()
 
     val config = remember(
         density,
@@ -328,6 +334,8 @@ private fun HomeSurface(
         doubleEdgeLeft,
         doubleEdgeRight,
         tripleTap,
+        holdDrags,
+        corners,
     ) {
         with(density) {
             HomeGestureConfig(
@@ -347,6 +355,13 @@ private fun HomeSurface(
                 tripleTap = tripleTap,
                 swipeDownTopPx = size.height * GestureMetrics.SWIPE_DOWN_TOP_FRACTION,
                 swipeUpBottomPx = size.height * (1f - GestureMetrics.SWIPE_UP_BOTTOM_FRACTION),
+                holdDrags = holdDrags,
+                heightPx = size.height.toFloat(),
+                cornerSizePx = GestureMetrics.cornerSquare.toPx(),
+                cornerTopInsetPx = systemGestures.getTop(this).toFloat(),
+                cornerBottomInsetPx = systemGestures.getBottom(this).toFloat(),
+                cornerDecidePx = GestureMetrics.cornerDecideTravel.toPx(),
+                corners = corners,
             )
         }
     }

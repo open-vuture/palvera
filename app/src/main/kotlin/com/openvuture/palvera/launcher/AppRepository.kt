@@ -98,6 +98,7 @@ class AppRepository(context: Context) {
                     activityName = activity.componentName.className,
                     profileSerial = serial,
                     label = activity.label.toString(),
+                    installedAt = activity.firstInstallTime,
                 )
                 found[app.componentKey] = activity
                 apps += app

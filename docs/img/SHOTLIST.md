@@ -165,9 +165,8 @@ magick <name>.png -crop 1080x700+0+0 -resize 800 docs/img/<name>.png
 
 | File | What it shows | Captured |
 |---|---|---|
-| `island-idle.png` | The resting capsule around the camera: a charging glyph on one side, the level on the other | Charger attached, past the widened window so it has settled |
-| `island-compact.png` | Widened for an arriving notification: the app's own icon, the sender, the app's name | A posted notification, within its four seconds |
-| `island-expanded.png` | Opened into a panel: the notification's title and its text, the capsule unchanged above it | **Stale.** Captured before the capsule's height became a constant, so it shows a pill half again too tall. Needs recapturing; the emulator died mid-round. |
+| `island-idle.png` | The resting capsule around the camera: a charging glyph on one side, the level on the other | Charger attached |
+| `island-expanded.png` | Opened into a panel spanning the screen: the notification's title and its text, page dots under it | **Stale.** Shows the old narrow panel with no pages. Needs recapturing with a charger and a posted notification. |
 
 ## Still missing
 

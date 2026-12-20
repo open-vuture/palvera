@@ -3,6 +3,10 @@ package com.openvuture.palvera
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.Build
+import android.view.MotionEvent
+import android.view.inspector.WindowInspector
+import android.view.ViewConfiguration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -39,13 +43,16 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.openvuture.palvera.BuildConfig
+import com.openvuture.palvera.launcher.live.TransitionPreviewPlayer
 import com.openvuture.palvera.data.GestureBinding
 import com.openvuture.palvera.data.Hand
 import com.openvuture.palvera.data.MenuFunction
 import com.openvuture.palvera.data.WallpaperOrientation
 import com.openvuture.palvera.data.WallpaperTarget
 import com.openvuture.palvera.launcher.SearchResult
+import com.openvuture.palvera.launcher.notifiedPackages
 import com.openvuture.palvera.launcher.live.TurnAngle
+import com.openvuture.palvera.launcher.island.HomePresence
 import com.openvuture.palvera.ui.DepthState
 import com.openvuture.palvera.ui.Overlay
 import com.openvuture.palvera.ui.AppOverlays
@@ -55,6 +62,7 @@ import com.openvuture.palvera.ui.PalveraViewModel
 import com.openvuture.palvera.ui.WidgetActions
 import com.openvuture.palvera.ui.components.DepthBackground
 import com.openvuture.palvera.ui.components.LocalFeedback
+import com.openvuture.palvera.ui.components.LocalNotifiedPackages
 import com.openvuture.palvera.ui.components.LocalFrostSource
 import com.openvuture.palvera.ui.components.LocalIconLoader
 import com.openvuture.palvera.ui.components.LocalOverlayTurnAlpha
@@ -73,6 +81,7 @@ import com.openvuture.palvera.ui.drawer.AppDrawerActions
 import com.openvuture.palvera.ui.drawer.AppDrawerContent
 import com.openvuture.palvera.ui.drawer.rememberAppDrawerState
 import com.openvuture.palvera.ui.home.HomeAction
+import com.openvuture.palvera.ui.home.StatusBarSwipeWatch
 import com.openvuture.palvera.ui.home.HomeGesture
 import com.openvuture.palvera.ui.home.HomeGestureEvent
 import com.openvuture.palvera.ui.home.LocalSwipeFeedback
@@ -108,8 +117,10 @@ import com.openvuture.palvera.ui.UpdateStep
 import com.openvuture.palvera.launcher.update.UpdateInstallReceiver
 import com.openvuture.palvera.ui.onboarding.TourScene
 import com.openvuture.palvera.ui.widgets.LocalWidgetSettings
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -118,8 +129,19 @@ class HomeActivity : ComponentActivity() {
 
     private val viewModel: PalveraViewModel by viewModels()
 
+    private val statusBarSwipe by lazy {
+        StatusBarSwipeWatch(ViewConfiguration.get(this).scaledTouchSlop.toFloat(), HomePresence::onStatusBarShown)
+    }
+
+    // A menu or dialog of home's own takes the focus too; only a window from elsewhere counts as covering.
+    private val focusCheck = Runnable { HomePresence.onHomeFocus(this, ownWindowHasFocus()) }
+
     /** Home gesture arrives as a new intent (singleTask); it closes whatever is open. */
     private val homeRequested = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** A double tap on the island at the camera, handed over by the island service to run the camera gesture. */
+    // A channel, not a shared flow: on a cold start the request arrives before anything collects it.
+    private val cameraDoubleTapped = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
 
     private val firstStartLaunchers = FirstStartLaunchers(this) { viewModel }
 
@@ -150,19 +172,28 @@ class HomeActivity : ComponentActivity() {
         Runtime.getRuntime().exit(0)
     }
 
+    /** Removed once read, so a recreated activity does not run the gesture a second time. */
+    private fun takeCameraDoubleTap(intent: Intent?): Boolean {
+        if (intent?.getBooleanExtra(EXTRA_CAMERA_DOUBLE_TAP, false) != true) return false
+        intent.removeExtra(EXTRA_CAMERA_DOUBLE_TAP)
+        cameraDoubleTapped.trySend(Unit)
+        return true
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (externalScreens.openIslandSettingsIfAsked(intent)) return
         if (externalScreens.openSettingsFromAppList(intent)) return
+        if (takeCameraDoubleTap(intent)) return
         homeRequested.tryEmit(Unit)
     }
 
     // A listening host keeps every provider alive, so it listens only while home is on screen.
     override fun onStart() {
         super.onStart()
+        // Started, not resumed: a translucent system screen or a picture-in-picture window only pauses home.
+        HomePresence.onHomeShown(this)
         viewModel.widgets.startWidgets()
-        // The grant is made on a system screen, so the answer only arrives on the way back.
-        viewModel.refreshMediaAccess()
         // Also catches up a slideshow timer that ran out while the launcher was not running.
         viewModel.wallpaper.onHomeVisible()
         // Palvera's live wallpaper is turned on and off in the system's picker, so it is re-read here.
@@ -176,13 +207,51 @@ class HomeActivity : ComponentActivity() {
         viewModel.depth.onHomeVisible()
         viewModel.info.onHomeVisible()
         viewModel.wallOwner.onHomeVisible()
+    }
 
-        // Island grants are made on system screens; the system binds the accessibility service itself.
+    // Grants are made on system screens, and over a translucent home those only pause it: onStart would miss them.
+    override fun onResume() {
+        super.onResume()
+        HomePresence.onHomeResumed(this)
+        viewModel.refreshMediaAccess()
         viewModel.refreshIslandPermissions()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        window.decorView.removeCallbacks(focusCheck)
+        if (hasFocus) {
+            HomePresence.onHomeFocus(this, true)
+        } else {
+            // The new window gets its focus a moment after home loses it.
+            window.decorView.postDelayed(focusCheck, FOCUS_SETTLE_MS)
+        }
+    }
+
+    private fun ownWindowHasFocus(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        return WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        statusBarSwipe.onTouch(event) {
+            val insets = window.decorView.rootWindowInsets?.let(WindowInsetsCompat::toWindowInsetsCompat)
+            val statusBarTop = insets?.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())?.top ?: 0
+            maxOf(statusBarTop.toFloat(), STATUS_BAR_EDGE_MIN_DP * resources.displayMetrics.density)
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        window.decorView.removeCallbacks(focusCheck)
+        HomePresence.onHomePaused(this)
     }
 
     override fun onStop() {
         super.onStop()
+        statusBarSwipe.release()
+        HomePresence.onHomeHidden(this)
         viewModel.widgets.stopWidgets()
         viewModel.info.onHomeHidden()
         TurnAngle.forgetKeptUpright()
@@ -190,6 +259,7 @@ class HomeActivity : ComponentActivity() {
 
     /** Window-scoped only; transient-by-swipe so a top swipe can still bring the bar back. */
     private fun applyStatusBarVisibility(hidden: Boolean) {
+        statusBarSwipe.onBarHidden(hidden)
         val controller = WindowInsetsControllerCompat(window, window.decorView)
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -221,8 +291,12 @@ class HomeActivity : ComponentActivity() {
 
         // The island notification is tapped when the launcher is not running, so cold starts land here.
         externalScreens.openIslandSettingsIfAsked(intent)
+        // A restored activity gets its first intent again; the double tap it carried has already run.
+        if (savedInstanceState == null) takeCameraDoubleTap(intent)
 
         orientationFollower.start()
+        // Early, so the torch callback has reported the real state before the first toggle.
+        viewModel.preparePhoneControls()
 
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -239,6 +313,7 @@ class HomeActivity : ComponentActivity() {
             val islandServiceEnabled by viewModel.islandServiceEnabled.collectAsStateWithLifecycle()
             val liveActive by viewModel.wallpaper.liveActive.collectAsStateWithLifecycle()
             val sorting by viewModel.wallpaper.sorting.collectAsStateWithLifecycle()
+            val transitionPreview = remember { TransitionPreviewPlayer(applicationContext) { viewModel.uiState.value.settings.wallpaper } }
 
             // A window call, not layout: per-frame calls would fight the transient-swipe behaviour.
             LaunchedEffect(state.settings.homeScreen.hideStatusBar) {
@@ -320,7 +395,13 @@ class HomeActivity : ComponentActivity() {
                     )
                 }
 
+                // Collected only while wanted and allowed: collecting is what makes the listener read the shade.
+                val dotsWanted = state.settings.appearance.notificationDots && mediaAccess
+                val notified by remember(dotsWanted) { if (dotsWanted) notifiedPackages() else flowOf(emptySet()) }
+                    .collectAsStateWithLifecycle(emptySet())
+
                 CompositionLocalProvider(
+                    LocalNotifiedPackages provides notified,
                     LocalFeedback provides feedback,
                     LocalIconLoader provides iconLoader,
                     LocalWidgetViewHost provides viewModel.widgets.widgetViewHost,
@@ -422,18 +503,28 @@ class HomeActivity : ComponentActivity() {
                                 feedback.tick()
                                 viewModel.setEditing(!editing)
                             }
+                            HomeAction.RandomWallpaper -> viewModel.wallpaper.showRandom()
                             is HomeAction.OpenApp -> viewModel.launchByKey(action.componentKey)
+                            is HomeAction.Phone ->
+                                if (viewModel.runPhoneAction(action.binding)) externalScreens.openAccessibilitySettings()
                         }
                     }
                     val gestures = rememberHomeGestureHandler(
                         settings = state.settings.gestures,
                         drawer = drawer,
                         glow = swipeGlow,
+                        beginSlider = viewModel::beginPhoneSlider,
                         onAction = homeAction,
                     )
                     // One stable lambda, so the static local does not redraw every widget per recomposition.
                     val currentHomeAction by rememberUpdatedState(homeAction)
                     val widgetAction = remember(drawer) { { binding: GestureBinding -> perform(binding, drawer, currentHomeAction) } }
+                    // Read from the store when it arrives: on a cold start the screen's settings are still the defaults.
+                    LaunchedEffect(drawer) {
+                        cameraDoubleTapped.receiveAsFlow().collect {
+                            perform(viewModel.storedCameraGesture(), drawer, currentHomeAction)
+                        }
+                    }
 
                     CompositionLocalProvider(LocalWidgetAction provides widgetAction) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -524,9 +615,11 @@ class HomeActivity : ComponentActivity() {
                                         canvasFor = viewModel.wallpaper::canvasFor,
                                         liveActive = liveActive,
                                         onLiveWallpaper = externalScreens::openLiveWallpaper,
+                                        onTurnOffLive = viewModel.wallpaper::turnOffLive,
                                         depth = depth,
                                         onRecomputeDepth = viewModel.depth::recompute,
                                         onAskNotifications = pickers::requestNotificationsIfMissing,
+                                        playTransition = transitionPreview,
                                     ),
                                     island = IslandSetup(
                                         isServiceEnabled = islandServiceEnabled,
@@ -657,7 +750,7 @@ class HomeActivity : ComponentActivity() {
                                 apps = if (drawerFiltering) {
                                     results.items.filterIsInstance<SearchResult.App>()
                                 } else {
-                                    state.visibleApps
+                                    state.drawerApps
                                 },
                                 otherResults = if (drawerFiltering) {
                                     results.items.filterNot { it is SearchResult.App }
@@ -783,6 +876,14 @@ class HomeActivity : ComponentActivity() {
     companion object {
         /** Opens the island section: whoever taps that notification wants the switch that removes it. */
         const val EXTRA_OPEN_ISLAND_SETTINGS = "com.openvuture.palvera.OPEN_ISLAND_SETTINGS"
+
+        /** Sent by the island: run the camera gesture's action here, where every action can run. */
+        const val EXTRA_CAMERA_DOUBLE_TAP = "com.openvuture.palvera.CAMERA_DOUBLE_TAP"
+
+        /** Below this a status bar inset is likely missing; the system's own edge zone is never thinner. */
+        private const val STATUS_BAR_EDGE_MIN_DP = 24f
+
+        private const val FOCUS_SETTLE_MS = 150L
 
         private const val DONATE_URL = "https://ko-fi.com/openvuture"
         private const val OPENVUTURE_URL = "https://openvuture.com/en/"

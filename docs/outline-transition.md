@@ -2,19 +2,24 @@
 
 When the wallpaper changes from one picture or video to another, the new picture's subject is drawn first as
 a moving outline, in one of four styles, and then the rest of the picture follows in one of five
-ways. It runs about 3 s (measured on the emulator: roughly 3.2 s at about 60 fps). The settings are
-under Settings, Wallpaper, Outline transition (off by default): its row opens a popout that explains
-it and turns it on, and once it is on "The subject" (Random, Pen, Cut-out, Ink, Silhouette) and "The
-background" (Random, Outward, Clock hand, Iris, Sweep, Dissolve) appear as rows under it.
-Random picks anew for every change.
+ways. It runs about 3 s at normal speed (Transition speed scales it). It runs while the depth
+effect is on. Its settings are the Outline tab of Settings, Wallpaper, Transitions: "The subject"
+(Pen, Cut-out, Ink, Silhouette), "The background" (Outward, Clock hand, Iris, Sweep, Dissolve) and
+the special effects, each a row that opens a popout with its preview and Turn on or Turn off. Every
+change picks one style and one background that are on; with either group all off it does not run.
+
+It is one kind among the wallpaper transitions ([wallpaper-transitions.md](wallpaper-transitions.md)):
+each change picks a kind at random from those that can run, so with the plain transitions on as
+well, an outline comes about every second change. Turn every plain transition off to get only
+outlines. A change whose picture has no maps yet picks from the plain transitions alone.
 
 While the outline is on and Palvera's live wallpaper is off, the row reads "Waiting" instead of
 "On", and a row "Turn on the live wallpaper" right under it opens the system's chooser.
 
 ## When it runs
 
-All of these must hold, otherwise the change is a plain cut (`outlineBlocker` in
-`launcher/live/OutlineGate.kt`, asked again by `PalveraWallpaperService.prepareOutline`):
+All of these must hold, otherwise the change is a plain transition or a cut (`changeBlocker` in
+`launcher/live/ChangeGate.kt` for every transition, then `PalveraWallpaperService.prepareChange`):
 
 - Palvera's live wallpaper draws it. Only the engine can draw the change itself.
 - The same orientation and the same surface size before and after.
@@ -63,11 +68,11 @@ While pictures are prepared, a quiet notification shows how many are through ("P
 pictures, 3 of 12", `launcher/depth/PreparingNotice.kt`). It counts only pictures with work left,
 does not show when there is none, and goes once the run ends or a newer settings change restarts
 it. Without the notification permission the run is the same, just unseen. Every time the outline is
-turned on while that permission is missing, Palvera asks for it, since that starts the longest run;
+turned on from the Outline tab while that permission is missing, Palvera asks for it, since that starts the longest run;
 once Android stops showing the dialog (refused twice), nothing more appears.
 
-The maps are kept only while the outline is on: switching it off deletes every picture's maps
-(`SubjectSegmenter.clearOutlineMaps`), also while the depth effect stays on, and a forced recompute
+The maps are kept while the depth effect is on, whatever single effects are switched: switching the
+depth effect off deletes every picture's maps (`SubjectSegmenter.clearOutlineMaps`), and a forced recompute
 deletes the picture's maps with its mask so they are built again from the new one.
 
 ## The shader
@@ -95,12 +100,11 @@ outlines (a preview engine and the home engine can overlap; each engine calls fr
 thread, so begin and end are synchronized); `DepthController.onScreen` reports `DepthState.Off`
 while it is above zero.
 
-The engine raises the clock at the very start of a change that may become an outline (cheap checks
-only: GLES 3, visible, still to still at the same size, another picture, the setting and a still
-new picture), before loading and fitting the new picture, which takes about a second.
+The engine raises the clock at the very start of every animated change, outline or plain (cheap
+checks only: GLES 3, visible, the same size, another picture), before loading and fitting the new picture, which takes about a second.
 Raised only when the outline starts, the launcher resolved the new picture's cutout meanwhile and
-drew it over the old picture. When no outline follows after all (maps missing, shape mismatch,
-surface lost, cancelled), the clock comes down in a `finally`: one begin and one end per change on
+drew it over the old picture. When no change follows after all (a rolled cut, surface lost,
+cancelled), the clock comes down in a `finally`: one begin and one end per change on
 every path, so the depth layers blink off for that second and come back with the plain cut. The
 wallpaper service runs in the launcher's process, which this relies on.
 

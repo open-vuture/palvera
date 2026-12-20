@@ -33,6 +33,9 @@ sealed interface FirstStartScreen {
 
     data object UpdateNote : FirstStartScreen
 
+    /** Every update note is followed by this ask for support. */
+    data object SupportNote : FirstStartScreen
+
     /** After the update note, for someone past the first start whose phone denies Palvera the network. */
     data object NetworkNote : FirstStartScreen
 }

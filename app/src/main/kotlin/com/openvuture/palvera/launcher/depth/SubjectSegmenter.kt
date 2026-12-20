@@ -8,7 +8,6 @@ import androidx.annotation.StringRes
 import com.openvuture.palvera.R
 import com.openvuture.palvera.data.WallpaperEntry
 import com.openvuture.palvera.launcher.WallpaperLibrary
-import com.openvuture.palvera.launcher.WallpaperRotation
 import com.openvuture.palvera.launcher.WallpaperSetter
 import java.io.File
 import java.io.IOException
@@ -94,7 +93,7 @@ class SubjectSegmenter(private val context: Context) {
     }
 
     private suspend fun compute(entry: WallpaperEntry, width: Int, height: Int, key: String, files: Files): Cutout {
-        val source = library.load(entry.id, longestEdge = maxOf(width, height) * WallpaperRotation.SOURCE_HEADROOM)
+        val source = library.loadFor(entry, width, height)
             ?: return Cutout.Failed(R.string.wallpaper_depth_picture_gone)
         coroutineContext.ensureActive()
         val fitted = try {
@@ -202,7 +201,7 @@ class SubjectSegmenter(private val context: Context) {
         val wantMaps = withMaps && key !in MAPS_OUT_OF_MEMORY
         if (!needsPreparing(files.none.exists(), hasMask, mapFiles.exists(key), wantMaps)) return
         try {
-            val source = library.load(entry.id, longestEdge = maxOf(width, height) * WallpaperRotation.SOURCE_HEADROOM) ?: return
+            val source = library.loadFor(entry, width, height) ?: return
             val fitted = try {
                 setter.render(source, entry, width, height)
             } finally {
@@ -261,11 +260,6 @@ class SubjectSegmenter(private val context: Context) {
     internal suspend fun mapsFor(entry: WallpaperEntry): OutlineMapFiles.Stored? = withContext(Dispatchers.IO) {
         val (width, height) = setter.canvasFor(entry.orientation)
         mapFiles.read(depthKey(entry, width, height))
-    }
-
-    /** Throws away the full-size cutouts but keeps every picture's answers; the outline still needs them. */
-    suspend fun clearCutouts() = withContext(Dispatchers.IO) {
-        RUN.withLock { directory.listFiles()?.filterNot { f -> ANSWER_SUFFIXES.any(f.name::endsWith) }?.forEach { it.delete() } }
     }
 
     /** Throws away every picture's outline maps, and nothing else; the outline was switched off. */

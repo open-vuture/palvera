@@ -10,22 +10,25 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.openvuture.palvera.R
+import com.openvuture.palvera.ui.components.BlockSwitch
 import com.openvuture.palvera.ui.theme.GridMetrics
 import com.openvuture.palvera.ui.theme.Palvera
 import androidx.compose.ui.unit.sp
@@ -37,23 +40,20 @@ import androidx.compose.ui.unit.sp
 fun NavigationRow(
     title: String,
     value: String? = null,
-    /** What stands at the row's end: the chevron, or the sign of what a tap does (Find again). */
-    trailing: @Composable () -> Unit = {
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    },
+    /** What stands at the row's end: the chevron, the state and chevron, or the sign of what a tap does (Find again). */
+    trailing: @Composable () -> Unit = { RowChevron() },
     /** Null while the row only reports (a search running). */
     onClick: (() -> Unit)?,
-    badge: String? = null,
+    experimental: Boolean = false,
+    /** Read out where the row shows no value or switch, but a tap depends on the state. */
+    stateDescription: String? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = ROW_HEIGHT)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (stateDescription != null) Modifier.semantics { this.stateDescription = stateDescription } else Modifier)
             .padding(horizontal = Palvera.space.lg, vertical = Palvera.space.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Palvera.space.md),
@@ -63,10 +63,28 @@ fun NavigationRow(
             value = value,
             titleStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = ROW_TEXT),
             modifier = Modifier.weight(1f),
-            badge = badge,
+            experimental = experimental,
         )
         trailing()
     }
+}
+
+/** An on/off state at a row that opens its own popout or page: the switch shows it, the card does the tapping. */
+@Composable
+fun StateAndChevron(isOn: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Palvera.space.sm)) {
+        BlockSwitch(checked = isOn, onCheckedChange = null)
+        RowChevron()
+    }
+}
+
+@Composable
+fun RowChevron() {
+    Icon(
+        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -79,13 +97,13 @@ fun SwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = ROW_HEIGHT)
-            .clickable { onChange(!checked) }
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = Palvera.space.lg, vertical = Palvera.space.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Palvera.space.lg),
     ) {
         Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = ROW_TEXT), modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        BlockSwitch(checked = checked, onCheckedChange = null, announceState = false)
     }
 }
 

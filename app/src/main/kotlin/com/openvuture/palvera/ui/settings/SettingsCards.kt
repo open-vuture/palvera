@@ -117,6 +117,7 @@ fun SectionTile(
     icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    experimental: Boolean = false,
 ) {
     Card(
         onClick = onClick,
@@ -143,6 +144,7 @@ fun SectionTile(
                 value = value,
                 titleStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = ROOT_TILE_TEXT),
                 modifier = Modifier.weight(1f),
+                experimental = experimental,
             )
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,

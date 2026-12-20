@@ -41,7 +41,9 @@ class IconRenderer {
 
     // Rendering runs off the main thread while the grid reads; LruCache is not thread safe alone.
     private val lock = Any()
-    private val cache = LruCache<String, Bitmap>(CACHE_ENTRIES)
+    private val cache = object : LruCache<String, Bitmap>(CACHE_BYTES) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
+    }
 
     /** The finished bitmap if it has already been drawn. Never does work, never blocks. */
     fun cached(key: String, sizePx: Int, style: IconStyle): Bitmap? =
@@ -252,8 +254,8 @@ class IconRenderer {
     private companion object {
         const val TAG = "IconRenderer"
 
-        /** A full home screen plus a scrolled app list, with room to spare. */
-        const val CACHE_ENTRIES = 256
+        /** Bytes, not entries: an icon grows with density and with the picker's sample size. */
+        const val CACHE_BYTES = 16 * 1024 * 1024
 
         /** `AdaptiveIconDrawable` reserves a quarter of the canvas on each side. */
         const val LAYER_OVERSCAN = 0.25f

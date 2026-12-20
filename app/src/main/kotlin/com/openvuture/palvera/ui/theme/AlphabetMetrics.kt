@@ -1,6 +1,8 @@
 package com.openvuture.palvera.ui.theme
 
 import androidx.compose.ui.unit.Dp
+import com.openvuture.palvera.data.AlphabetIconSize
+import com.openvuture.palvera.data.DrawerSpacing
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -28,11 +30,25 @@ object AlphabetMetrics {
     /** Free space at the far edge; the list fills the rest so entries start near that edge. */
     val listEdge: Dp = 8.dp
 
-    /** A 28sp label read as oversized next to the rest of the launcher. */
-    val appRow: Dp = 52.dp
-
-    /** The smallest a row may get before a long letter spills into a second column. */
-    val minAppRow: Dp = 40.dp
-    val appIcon: Dp = 36.dp
     val appLabel = 18.sp
+
+    /** Small and Tight keep a long letter's list on one screen; larger steps scroll sooner. */
+    fun listSize(iconSize: AlphabetIconSize, spacing: DrawerSpacing): AlphabetListSize {
+        val icon = when (iconSize) {
+            AlphabetIconSize.Small -> 36.dp
+            AlphabetIconSize.Medium -> 53.dp
+            AlphabetIconSize.Large -> 64.dp
+        }
+        val gap = when (spacing) {
+            DrawerSpacing.Tight -> 16.dp
+            DrawerSpacing.Normal -> 24.dp
+            DrawerSpacing.Relaxed -> 36.dp
+        }
+        // A long letter squeezes its rows down to this before the list scrolls.
+        return AlphabetListSize(icon = icon, row = icon + gap, minRow = icon + MIN_ROW_GAP)
+    }
+
+    private val MIN_ROW_GAP: Dp = 4.dp
 }
+
+data class AlphabetListSize(val icon: Dp, val row: Dp, val minRow: Dp)

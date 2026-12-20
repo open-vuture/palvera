@@ -8,10 +8,20 @@ import android.net.Uri
 import android.os.Build
 
 /** Decodes at most [longestEdge] on the long side, honouring EXIF rotation on both API paths. */
-internal fun decodeSampled(resolver: ContentResolver, uri: Uri, longestEdge: Int, drawable: Boolean = false): Bitmap? {
+internal fun decodeSampled(resolver: ContentResolver, uri: Uri, longestEdge: Int, drawable: Boolean = false): Bitmap? =
+    decodeSampled(resolver, uri, drawable) { _, _ -> longestEdge }
+
+/** As above, with the long side chosen from the stored picture's own width and height. */
+internal fun decodeSampled(
+    resolver: ContentResolver,
+    uri: Uri,
+    drawable: Boolean = false,
+    longestEdgeFor: (width: Int, height: Int) -> Int,
+): Bitmap? {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         val source = ImageDecoder.createSource(resolver, uri)
         return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            val longestEdge = longestEdgeFor(info.size.width, info.size.height)
             val scale = longestEdge.toFloat() / maxOf(info.size.width, info.size.height).coerceAtLeast(1)
             if (scale < 1f) {
                 decoder.setTargetSize(
@@ -29,6 +39,7 @@ internal fun decodeSampled(resolver: ContentResolver, uri: Uri, longestEdge: Int
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    val longestEdge = longestEdgeFor(bounds.outWidth, bounds.outHeight)
 
     var sample = 1
     while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= longestEdge) sample *= 2

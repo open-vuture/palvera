@@ -1,5 +1,6 @@
 package com.openvuture.palvera.ui.island
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -18,6 +19,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.unit.dp
 import com.openvuture.palvera.ui.components.rememberFeedback
 import com.openvuture.palvera.ui.theme.Motion
 import kotlinx.coroutines.CoroutineScope
@@ -51,11 +53,17 @@ internal class IslandSwipe {
 internal fun Modifier.islandTouch(
     swipe: IslandSwipe,
     swipeKey: String?,
-    onTap: () -> Unit,
+    /** Where the finger lifted, in the capsule's own coordinates. */
+    onTap: (Offset) -> Unit,
     onSwipeAway: (String) -> Unit,
+    canTurn: Boolean,
+    /** Plus one for the next page (finger moved left), minus one for the previous. */
+    onTurn: (Int) -> Unit,
 ): Modifier {
     val tap by rememberUpdatedState(onTap)
     val swipeAway by rememberUpdatedState(onSwipeAway)
+    val turn by rememberUpdatedState(onTurn)
+    val turnable by rememberUpdatedState(canTurn)
     val currentKey by rememberUpdatedState(swipeKey)
     val scope = rememberCoroutineScope()
     val feedback = rememberFeedback {}
@@ -65,10 +73,15 @@ internal fun Modifier.islandTouch(
 
     return pointerInput(swipe) {
         val slop = viewConfiguration.touchSlop
+        val turnDistance = TURN_DISTANCE.toPx()
         awaitEachGesture {
             val down = awaitFirstDown()
             val velocity = VelocityTracker().apply { addPosition(down.uptimeMillis, down.position) }
             var travelY = 0f
+            var travelX = 0f
+            var turning = false
+            var vertical = false
+            var pastTurn = false
             var moved = false
             var draggedKey: String? = null
             var pastCommit = false
@@ -78,12 +91,25 @@ internal fun Modifier.islandTouch(
                 if (change.isConsumed && draggedKey == null) return@awaitEachGesture
 
                 travelY += change.positionChange().y
+                travelX += change.positionChange().x
                 velocity.addPosition(change.uptimeMillis, change.position)
                 swipe.height = size.height.toFloat().coerceAtLeast(1f)
 
                 if (!change.pressed) {
                     val key = draggedKey
                     when {
+                        turning -> {
+                            val flungX = velocity.calculateVelocity().x
+                            val step = when {
+                                travelX <= -turnDistance || flungX < -FLING_PX_PER_SECOND -> 1
+                                travelX >= turnDistance || flungX > FLING_PX_PER_SECOND -> -1
+                                else -> 0
+                            }
+                            if (step != 0) {
+                                feedback.gestureEnd()
+                                turn(step)
+                            }
+                        }
                         key != null -> {
                             val flung = velocity.calculateVelocity().y < -FLING_PX_PER_SECOND
                             if (pastCommit || flung) {
@@ -95,12 +121,27 @@ internal fun Modifier.islandTouch(
                                 swipe.settle(scope, 0f, Motion.settle())
                             }
                         }
-                        !moved -> tap()
+                        !moved -> tap(change.position)
                     }
                     return@awaitEachGesture
                 }
 
                 if ((change.position - down.position).getDistance() > slop) moved = true
+                // Both latched once: a page turn never becomes a swipe up halfway, nor the other way round.
+                if (!turning && -travelY > slop) vertical = true
+                if (turnable && !turning && !vertical && kotlin.math.abs(travelX) > slop && kotlin.math.abs(travelX) > kotlin.math.abs(travelY)) {
+                    turning = true
+                    feedback.gestureStart()
+                }
+                if (turning) {
+                    change.consume()
+                    val past = kotlin.math.abs(travelX) >= turnDistance
+                    if (past != pastTurn) {
+                        pastTurn = past
+                        feedback.threshold()
+                    }
+                    continue
+                }
                 if (draggedKey == null && -travelY > slop) {
                     draggedKey = currentKey ?: continue
                     feedback.gestureStart()
@@ -128,6 +169,9 @@ internal fun Modifier.islandSwipeLayer(swipe: IslandSwipe): Modifier = graphicsL
 
 @Composable
 internal fun rememberIslandSwipe(): IslandSwipe = remember { IslandSwipe() }
+
+/** How far sideways a finger goes to turn a page. */
+private val TURN_DISTANCE = 40.dp
 
 /** How far up a released panel has to be to go rather than spring back. */
 private const val DISMISS_SHARE = 1f / 3f

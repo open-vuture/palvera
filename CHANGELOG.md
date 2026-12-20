@@ -4,6 +4,94 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.2] Azalea - 2026-12-20
+
+Gestures can now run your phone, your wallpaper changes in many new ways, and the app list
+learned a few things you asked for.
+
+### Added
+
+- A new gesture action, Random wallpaper: another picture of the kind you have up, brought in by
+  one of your transitions.
+- Gestures can switch the torch and set its brightness, change the volume, switch between ring
+  and vibrate, play, pause and skip music, open alarms and timers, start a timer of the length
+  you pick, and lock the screen.
+- Double tap and drag: tap twice, keep your finger down and drag up, down, left or right. Volume
+  and torch brightness follow your finger. You feel each tap, a firm pulse and one large ring show
+  when you hold, and the drag clicks into place.
+- Swipe in from any of the four corners, each with its own action. A bubble opens out of the
+  corner and shows what the swipe will do.
+- Changed your mind halfway through a swipe from a side or a corner? Push it back where it came
+  from and nothing opens.
+- Notification dots: a dot on an app's icon while it has a notification waiting.
+- The app list can be sorted by name, newest first, or in your own order: Arrange apps opens the
+  app list full screen, where you hold an app and drag it wherever you like. Your order is kept
+  when you switch to another one.
+- The list that opens from the alphabet strip has a setting for icon size and spacing, and it
+  is bigger and roomier than before.
+- Many new wallpaper transitions: Slide, Push, Zoom, Wipe, Flicker, Grow, Close in, Loading
+  screen, special effects like Sponge, Contours, Dust and Tear, and ASCII effects like Decode,
+  Type, Flap, Ripple and Crumble. You choose which ones play and how fast.
+- Transitions have their own page. Tap an effect and it plays on your own wallpaper before you
+  switch it on.
+- Slideshow: "New picture when turned" brings a different picture every time you turn the phone.
+- Shuffle now shows every picture once before any comes up again.
+
+### Changed
+
+- Gestures are sorted into sections, and the ones you have set carry a check mark.
+- The slideshow has its own page, where you turn it on or off and choose how it changes. While it
+  is off, its row on the Wallpaper page explains it and turns it on instead; the island's tile works
+  the same way.
+- The live wallpaper can be turned off in Settings: Palvera puts your current picture up as a
+  normal wallpaper instead.
+- The island is black like your phone's own, thinner, and has flat, quiet buttons for music.
+  Opened, it spans the width of the screen. When something new arrives, a line in your accent
+  colour runs around it.
+- Over other apps and on the lock screen, the island rests as a thin ring around your camera.
+  News comes out of it, and a tap opens it.
+- On the home screen, the island shrinks into your camera while the status bar or the
+  notification shade is out, so the clock and your notifications stay clear.
+- A tap outside the opened island closes it and never reaches the app behind it.
+- The island has pages: one for the player, one for a running timer or alarm, one for charging,
+  and one for each app with a new notification. Swipe the island left or right to switch; dots
+  under the opened island show where you are. The page you picked stays until you switch it, and
+  something new runs a line around the island instead of taking over.
+- Tap the camera is now Double tap the camera, and it also works on the island: tap twice where
+  the camera is. Torch, music and the other phone controls work right over any app.
+- Opened, the island's play button sits on your accent colour.
+- Outline transitions come with the depth effect, so there is one switch less. Finding the
+  subject again now sits in the depth effect's popout.
+- After an update, Palvera asks whether you would like to support it.
+- Turn on buttons are always in your accent colour, Turn off buttons always red with a cross.
+- The slideshow changes the picture without a transition, so home is ready at once. Pictures you
+  pick yourself still play one.
+
+### Fixed
+
+- Wallpapers use less memory: pictures are read only as large as needed, and the live wallpaper
+  frees what it holds for turns while it is hidden.
+- The preview of a transition shows your wallpaper sooner instead of staying empty for a few
+  seconds.
+- Settings show on and off as a switch you can tell apart at a glance, and features still being
+  worked on carry a small flask next to their name.
+- A widget from another app that breaks no longer closes Palvera over and over; it shows a short
+  notice instead, and you can remove it.
+- Picking an icon from an icon pack no longer closes Palvera when you scroll far down the list.
+- The island stays on your home screen while it is turned on, also when nothing is going on.
+  Before, it could vanish there after Palvera came back, when nothing was playing, or when
+  Android briefly refused it or cut off its notification access.
+- The resting island has room for 100% instead of cutting it short.
+- The island shows music only while the player's notification is there, so a paused app no
+  longer leaves it behind.
+
+### Coming soon
+
+- A new home screen style with a dock, and app list spaces you swipe through.
+- An app blocker: chosen apps ask first whether you really want to open them.
+- Screen time, to see how long you spend in which apps.
+- Apps on the home screen, in groups you put together yourself.
+
 ## [0.6.1] Azalea - 2026-12-11
 
 From this version on, Palvera tells you itself when a new one is out. It also fixes the first

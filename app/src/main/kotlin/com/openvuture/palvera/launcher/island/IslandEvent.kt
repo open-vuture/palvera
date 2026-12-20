@@ -13,7 +13,6 @@ data class IslandEvent(
     val content: IslandContent,
 )
 
-/** Declaration order is the priority, lowest first. */
 enum class IslandSourceKind {
     /** The quietest: a cable going in is worth a glance, never worth interrupting for. */
     Charging,
@@ -26,9 +25,6 @@ enum class IslandSourceKind {
 
     /** Arrives, is read, and goes. It wins while it is new because it will not be back. */
     Notification,
-    ;
-
-    val priority: Int get() = ordinal
 }
 
 sealed interface IslandPresence {
@@ -58,6 +54,9 @@ sealed interface IslandContent {
     data class Alarm(val triggerAtMillis: Long) : IslandContent
 
     data class Notification(
+        /** The platform's key of the notification behind the page, which changes with each new message. */
+        val postedKey: String,
+        val postedAt: Long,
         val packageName: String,
         val appLabel: String,
         val title: String,
@@ -68,27 +67,48 @@ sealed interface IslandContent {
     ) : IslandContent
 }
 
-/** What the capsule is doing right now. The window exists only for the last three. */
+/** What the capsule is doing right now. The window exists for all but [Hidden]. */
 sealed interface IslandState {
 
     /** Nothing to say. The view is taken out of the window manager entirely. */
     data object Hidden : IslandState
 
-    /** A standing event, hugging the cutout. A glyph either side of the camera, no text. */
-    data class Idle(val event: IslandEvent) : IslandState
+    /** On the home screen with nothing to say: the bare black capsule round the camera. */
+    data object Resting : IslandState
 
-    /** A passing event, or a standing one just after it arrived. One line, widened. */
-    data class Compact(val event: IslandEvent, val waiting: Int) : IslandState
+    /** One page, hugging the cutout. A glyph either side of the camera, no text. */
+    data class Idle(val event: IslandEvent, val page: Int, val pages: Int, val arrivedAt: Long) : IslandState
 
     /** Opened by a tap. Grows downward out of the capsule. */
-    data class Expanded(val event: IslandEvent, val waiting: Int) : IslandState
+    data class Expanded(val event: IslandEvent, val page: Int, val pages: Int, val arrivedAt: Long) : IslandState
 
     /** Not named `event`: it would clash with the property the visible states declare. */
     val current: IslandEvent?
         get() = when (this) {
-            Hidden -> null
+            Hidden, Resting -> null
             is Idle -> event
-            is Compact -> event
             is Expanded -> event
+        }
+
+    val pageCount: Int
+        get() = when (this) {
+            Hidden, Resting -> 0
+            is Idle -> pages
+            is Expanded -> pages
+        }
+
+    val pageIndex: Int
+        get() = when (this) {
+            Hidden, Resting -> 0
+            is Idle -> page
+            is Expanded -> page
+        }
+
+    /** `elapsedRealtime` of the last new page, 0 for none; a fresh one runs the line. */
+    val lastArrival: Long
+        get() = when (this) {
+            Hidden, Resting -> 0L
+            is Idle -> arrivedAt
+            is Expanded -> arrivedAt
         }
 }

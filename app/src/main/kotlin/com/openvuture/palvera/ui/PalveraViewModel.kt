@@ -7,6 +7,11 @@ import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.openvuture.palvera.data.GestureAction
+import com.openvuture.palvera.data.GestureBinding
+import kotlinx.coroutines.flow.first
+import com.openvuture.palvera.launcher.phone.PhoneControlProblem
+import com.openvuture.palvera.launcher.phone.PhoneSlider
 import com.openvuture.palvera.BuildConfig
 import com.openvuture.palvera.R
 import com.openvuture.palvera.data.Favourites
@@ -191,11 +196,15 @@ class PalveraViewModel(application: Application) : AndroidViewModel(application)
         home.screenForm,
         wallOwner.owner,
     ) { apps, stored, tones, screenForm, owner ->
+        val byName = visibleApps(apps, stored.customizations, stored.settings.search)
         PalveraUiState(
             // Loading only until the first app list; the other flows have correct defaults.
             loading = apps.isEmpty(),
             apps = apps,
-            visibleApps = visibleApps(apps, stored.customizations, stored.settings.search),
+            visibleApps = byName,
+            drawerApps = inDrawerOrder(byName, stored.settings.drawer.order, stored.settings.drawer.customOrder) {
+                stored.customizations.labelFor(it.app)
+            },
             layouts = home.visible(stored.layouts, owner),
             screenForm = screenForm,
             customizations = stored.customizations,
@@ -300,6 +309,29 @@ class PalveraViewModel(application: Application) : AndroidViewModel(application)
     /** Said out loud rather than swallowed: the button did nothing and the user saw it. */
     fun reportMissingNotificationSettings() {
         _message.value = text(R.string.island_no_notification_access_screen)
+    }
+
+    /** True when the accessibility list should open, so the action works next time. */
+    fun runPhoneAction(binding: GestureBinding): Boolean {
+        val problem = container.phone.perform(binding) ?: return false
+        _message.value = text(
+            when (problem) {
+                PhoneControlProblem.NoTorch -> R.string.phone_no_torch
+                PhoneControlProblem.NoClockApp -> R.string.phone_no_clock_app
+                PhoneControlProblem.NeedsAccessibility -> R.string.phone_lock_needs_service
+                PhoneControlProblem.RingerBlocked -> R.string.phone_ringer_blocked
+            },
+        )
+        return problem == PhoneControlProblem.NeedsAccessibility
+    }
+
+    fun beginPhoneSlider(action: GestureAction): PhoneSlider? = container.phone.beginSlider(action)
+
+    /** The camera double tap's binding as stored, not as the screen last saw it. */
+    suspend fun storedCameraGesture(): GestureBinding = store.settings.first().gestures.cutoutTap
+
+    fun preparePhoneControls() {
+        container.phone
     }
 
     /** Same again for the screen the island's own service is switched on from. */

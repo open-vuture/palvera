@@ -19,6 +19,20 @@ upload) follow the release skill; this page holds the rules that are Palvera's o
 - `versionCode` counts on by one with every build that is released and never resets, whatever
   the version name does; Android and Obtainium refuse an update with a lower code.
 
+## Test builds
+
+Decided by the user on 2026-12-16. A test build for the phone is named after the release it leads
+to, as a SemVer pre-release: `0.6.2-preview.1`, `0.6.2-preview.2`, and so on, then `0.6.2` itself.
+A preview sorts below its release, so the name alone says which release is coming. Its tag is
+`v0.6.2-preview.1` in the development repository; `versionCode` counts on as for every build.
+Earlier test builds carried a topic instead (`0.6.4-slideshow`) and ran ahead of the release.
+
+## Schedule
+
+Decided by the user on 2026-12-14. The next public release goes out on Friday 2026-12-18; from
+then on a new version ships every second Friday (2027-01-01, 2027-01-15, and so on). Fixes and
+features that are not checked on the phone by then wait for the next date.
+
 ## Beta and 1.0
 
 - `0.5.x` is the last private round, for the changes still planned before the public beta.

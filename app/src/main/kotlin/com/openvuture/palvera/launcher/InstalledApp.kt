@@ -7,6 +7,8 @@ data class InstalledApp(
     /** `UserManager.getSerialNumberForUser`, stable across reboots unlike a `UserHandle`. */
     val profileSerial: Long,
     val label: String,
+    /** When the package was first installed, in epoch milliseconds; 0 where the system does not say. */
+    val installedAt: Long = 0L,
 ) {
     val componentKey: String = "$packageName/$activityName@$profileSerial"
 

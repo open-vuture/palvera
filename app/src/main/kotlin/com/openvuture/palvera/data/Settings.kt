@@ -41,6 +41,8 @@ data class Appearance(
     /** Icon pack package, null for each app's own; apps the pack misses keep their icon. */
     val iconPack: String? = PaliconsPack.PACKAGE,
     val iconShape: IconShape = IconShape.Block,
+    /** Needs notification access; stored anyway, so the dots appear once it is granted. */
+    val notificationDots: Boolean = false,
     val headingFont: FontChoice = DefaultFonts.heading,
     val bodyFont: FontChoice = DefaultFonts.text,
 )
@@ -138,6 +140,9 @@ data class DrawerSettings(
     /** Icon size follows from the column count; wider windows keep the cell size and add columns. */
     val columns: Int = DEFAULT_COLUMNS,
     val spacing: DrawerSpacing = DrawerSpacing.Normal,
+    val order: DrawerOrder = DrawerOrder.Name,
+    /** Component keys as arranged; apps missing from it follow by name. Kept while another order is picked. */
+    val customOrder: List<String> = emptyList(),
 ) {
     init {
         require(columns in MIN_COLUMNS..MAX_COLUMNS) { "drawer columns out of range: $columns" }
@@ -153,6 +158,12 @@ data class DrawerSettings(
         /** The style guide's 72dp cell on a 411dp phone. */
         const val DEFAULT_COLUMNS = 5
     }
+}
+
+enum class DrawerOrder(@StringRes val labelRes: Int) {
+    Name(R.string.drawer_order_name),
+    InstallDate(R.string.drawer_order_install_date),
+    Custom(R.string.drawer_order_custom),
 }
 
 /** A share of the column, not a gap: fixed-column gaps made the steps look alike. */
@@ -200,6 +211,16 @@ data class GestureSettings(
     val buttonHold: GestureBinding = GestureBinding(),
     val buttonSwipeVertical: GestureBinding = GestureBinding(),
     val buttonSwipeHorizontal: GestureBinding = GestureBinding(),
+    /** Double tap, the second tap held and dragged; a slider bound here owns both ends of its axis. */
+    val doubleTapDragUp: GestureBinding = GestureBinding(),
+    val doubleTapDragDown: GestureBinding = GestureBinding(),
+    val doubleTapDragLeft: GestureBinding = GestureBinding(),
+    val doubleTapDragRight: GestureBinding = GestureBinding(),
+    /** A diagonal swipe in from a corner; unbound corners leave the stroke to the other gestures. */
+    val cornerTopLeft: GestureBinding = GestureBinding(),
+    val cornerTopRight: GestureBinding = GestureBinding(),
+    val cornerBottomLeft: GestureBinding = GestureBinding(),
+    val cornerBottomRight: GestureBinding = GestureBinding(),
 )
 
 /** App is part of the binding so storage can never hold a half-assigned gesture. */
@@ -207,12 +228,26 @@ data class GestureBinding(
     val action: GestureAction = GestureAction.None,
     /** Component key of the app to open. Only read when [action] is [GestureAction.OpenApp]. */
     val appKey: String? = null,
+    /** Only read when [action] is [GestureAction.StartTimer]. */
+    val timerMinutes: Int? = null,
 ) {
     val isComplete: Boolean
-        get() = action != GestureAction.OpenApp || !appKey.isNullOrEmpty()
+        get() = when (action) {
+            GestureAction.OpenApp -> !appKey.isNullOrEmpty()
+            GestureAction.StartTimer -> (timerMinutes ?: 0) > 0
+            else -> true
+        }
 
-    /** `ACTION` or `ACTION|componentKey`. A component key never contains a `|`. */
-    fun encode(): String = if (appKey.isNullOrEmpty()) action.name else "${action.name}|$appKey"
+    /** Something to run: not None, and complete. */
+    val isBound: Boolean
+        get() = action != GestureAction.None && isComplete
+
+    /** `ACTION`, `ACTION|componentKey` or `StartTimer|minutes`. A component key never contains a `|`. */
+    fun encode(): String = when {
+        action == GestureAction.StartTimer && timerMinutes != null -> "${action.name}|$timerMinutes"
+        appKey.isNullOrEmpty() -> action.name
+        else -> "${action.name}|$appKey"
+    }
 
     companion object {
         fun decode(stored: String?, fallback: GestureBinding): GestureBinding {
@@ -223,18 +258,46 @@ data class GestureBinding(
             val action = GestureAction.entries.firstOrNull { it.name == name } ?: return fallback
             val key = if (separator < 0) null else stored.substring(separator + 1).ifEmpty { null }
 
+            if (action == GestureAction.StartTimer) return GestureBinding(action, timerMinutes = key?.toIntOrNull())
             return GestureBinding(action, key)
         }
     }
 }
 
-/** Excludes actions needing extra rights (device admin, accessibility) until a screen can explain them. */
-enum class GestureAction(@StringRes val labelRes: Int) {
+/** A slider follows the finger, so only a double tap and drag can carry one. */
+enum class GestureAction(@StringRes val labelRes: Int, val isSlider: Boolean = false) {
     None(R.string.gesture_action_none),
     OpenAppList(R.string.gesture_action_app_list),
     OpenSearch(R.string.gesture_action_search),
     OpenSettings(R.string.gesture_action_settings),
     EditMode(R.string.gesture_action_edit),
+    RandomWallpaper(R.string.gesture_action_random_wallpaper),
+
+    ToggleTorch(R.string.gesture_action_torch),
+    TorchStrength(R.string.gesture_action_torch_strength, isSlider = true),
+    Volume(R.string.gesture_action_volume, isSlider = true),
+    ToggleRinger(R.string.gesture_action_ringer),
+    PlayPause(R.string.gesture_action_play_pause),
+    NextTrack(R.string.gesture_action_next_track),
+    PreviousTrack(R.string.gesture_action_previous_track),
+    OpenAlarms(R.string.gesture_action_alarms),
+    OpenTimers(R.string.gesture_action_timers),
+    StartTimer(R.string.gesture_action_start_timer),
+
+    /** Needs the accessibility service; the gesture popout says so while it is off. */
+    LockScreen(R.string.gesture_action_lock),
 
     OpenApp(R.string.gesture_action_open_app),
 }
+
+/** Works the phone itself, so it can run anywhere, not only on the home screen. */
+val GestureAction.isPhoneControl: Boolean
+    get() = when (this) {
+        GestureAction.ToggleTorch, GestureAction.TorchStrength, GestureAction.Volume, GestureAction.ToggleRinger,
+        GestureAction.PlayPause, GestureAction.NextTrack, GestureAction.PreviousTrack,
+        GestureAction.OpenAlarms, GestureAction.OpenTimers, GestureAction.StartTimer, GestureAction.LockScreen,
+        -> true
+        GestureAction.None, GestureAction.OpenAppList, GestureAction.OpenSearch, GestureAction.OpenSettings,
+        GestureAction.EditMode, GestureAction.RandomWallpaper, GestureAction.OpenApp,
+        -> false
+    }

@@ -4,6 +4,7 @@ import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 
 /** While the live wallpaper is active, setBitmap must not touch home or it replaces it. */
@@ -15,6 +16,15 @@ object LiveWallpaper {
         WallpaperManager.getInstance(context).wallpaperInfo?.component == component(context)
     } catch (e: SecurityException) {
         Log.w(TAG, "the platform will not say which live wallpaper is up", e)
+        false
+    }
+
+    /** The lock screen has its own wallpaper info from Android 14; before that it follows the home screen. */
+    fun isOnLock(context: Context): Boolean = try {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            WallpaperManager.getInstance(context).getWallpaperInfo(WallpaperManager.FLAG_LOCK)?.component == component(context)
+    } catch (e: SecurityException) {
+        Log.w(TAG, "the platform will not say which live wallpaper is on the lock screen", e)
         false
     }
 

@@ -2,26 +2,34 @@ package com.openvuture.palvera.data
 
 import android.content.Context
 
+/** What the first start remembers; an interface so the flow can be tested without Android. */
+interface FirstStartMemory {
+    fun read(): FirstStartRecord
+    fun saveProgress(progress: String?)
+    fun markTourDone()
+    fun markVersionSeen(versionCode: Int)
+}
+
 /** Kept apart from [Settings]: a backup or reset must not decide whether a phone sees first start. */
-class FirstStartStore(context: Context) {
+class FirstStartStore(context: Context) : FirstStartMemory {
     private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    fun read(): FirstStartRecord = FirstStartRecord(
+    override fun read(): FirstStartRecord = FirstStartRecord(
         tourDone = if (prefs.contains(KEY_TOUR_DONE)) prefs.getBoolean(KEY_TOUR_DONE, false) else null,
         lastSeenVersion = prefs.getInt(KEY_LAST_SEEN_VERSION, 0),
         progress = prefs.getString(KEY_PROGRESS, null),
     )
 
     /** The card on screen, so a relaunch in the middle (Android restarts a new home app) resumes there. */
-    fun saveProgress(progress: String?) {
+    override fun saveProgress(progress: String?) {
         prefs.edit().putString(KEY_PROGRESS, progress).apply()
     }
 
-    fun markTourDone() {
+    override fun markTourDone() {
         prefs.edit().putBoolean(KEY_TOUR_DONE, true).apply()
     }
 
-    fun markVersionSeen(versionCode: Int) {
+    override fun markVersionSeen(versionCode: Int) {
         prefs.edit().putInt(KEY_LAST_SEEN_VERSION, versionCode).apply()
     }
 

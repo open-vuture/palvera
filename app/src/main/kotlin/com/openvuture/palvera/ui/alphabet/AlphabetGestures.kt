@@ -20,6 +20,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Density
 import com.openvuture.palvera.ui.components.LocalFeedback
+import com.openvuture.palvera.data.AlphabetIconSize
+import com.openvuture.palvera.data.DrawerSpacing
+import com.openvuture.palvera.ui.theme.AlphabetListSize
 import com.openvuture.palvera.ui.theme.AlphabetMetrics
 import kotlin.math.abs
 
@@ -58,6 +61,10 @@ class AlphabetState {
 
     /** Strip on the left edge, list to its right. Written from the setting, read by the gesture. */
     internal var leftHanded: Boolean = false
+
+    /** Written from the settings; the gesture lays rows out with it and the strip draws them with it. */
+    var listSize by mutableStateOf(AlphabetMetrics.listSize(AlphabetIconSize.Medium, DrawerSpacing.Normal))
+        internal set
 
     /** How far [x] lies from the strip, towards the side its list opens on. Negative is past the edge. */
     internal fun awayFromStrip(x: Float, strip: Rect): Float = if (leftHanded) x - strip.right else strip.left - x
@@ -112,8 +119,8 @@ class AlphabetState {
             count = appsOf(letter).size,
             stripPx = strip.height,
             roomPx = listRoomPx,
-            rowPx = AlphabetMetrics.appRow.toPx(),
-            minRowPx = AlphabetMetrics.minAppRow.toPx(),
+            rowPx = listSize.row.toPx(),
+            minRowPx = listSize.minRow.toPx(),
         )
     }
 
@@ -136,9 +143,11 @@ fun Modifier.alphabetGestures(
     state: AlphabetState,
     entries: List<AlphabetEntry>,
     leftHanded: Boolean,
+    listSize: AlphabetListSize,
     onLaunch: (String) -> Unit,
 ): Modifier {
     state.leftHanded = leftHanded
+    SideEffect { if (state.listSize != listSize) state.listSize = listSize }
     val feedback = LocalFeedback.current
     val launch by rememberUpdatedState(onLaunch)
     val groups = remember(entries) { AlphabetIndex.group(entries) { it.label } }

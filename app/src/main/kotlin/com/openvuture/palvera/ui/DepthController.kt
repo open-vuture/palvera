@@ -90,9 +90,9 @@ class DepthController(context: Context, store: PalveraStore, scope: CoroutineSco
                 .map { Prepared(it.wallpaper.depthEffect, it.wallpaper.outline, it.wallpaper.entries.filter { entry -> !entry.isVideo || it.wallpaper.outline }) }
                 .distinctUntilChanged()
                 .collectLatest { (depth, outline, entries) ->
-                    // With the outline off its maps are dead weight, also while the depth effect stays on.
+                    // The outline follows the depth effect: without it the maps are dead weight.
                     if (!outline) segmenter.clearOutlineMaps()
-                    if (!depth && !outline) {
+                    if (!depth) {
                         // A run cut off by the process dying never reached its finally.
                         preparingNotice.clear()
                         return@collectLatest
@@ -125,7 +125,7 @@ class DepthController(context: Context, store: PalveraStore, scope: CoroutineSco
             ready.clear()
             _state.value = DepthState.Off
             // Switched off: the stored cutout is a full-screen picture nobody will look at.
-            if (wanted.outline) segmenter.clearCutouts() else segmenter.clear()
+            segmenter.clear()
             return
         }
         if (entry == null) {

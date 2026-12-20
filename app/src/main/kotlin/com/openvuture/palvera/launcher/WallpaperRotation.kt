@@ -42,6 +42,47 @@ class WallpaperRotation(private val context: Context) {
         apply(entry, now, WallpaperTarget.Home)
     }
 
+    /** Only recorded, never written: the picked picture belongs to the side the screen is not on. */
+    suspend fun pickForNextTurn(): Unit = APPLYING.withLock {
+        val arrived = orientationNow()
+        // A wallpaper write relaunches the activity, which reports the same turn again; a second pick could undo the first.
+        val before = pickedAfter
+        pickedAfter = arrived
+        // The first call after a process start is a visit home, not a turn: it only notes where the screen stands.
+        if (before == null || arrived == before) return@withLock
+        val canPlayVideo = LiveWallpaper.isActive(context)
+        store.updateSettings { settings ->
+            settings.wallpaper.pickedForNextTurn(arrived, canPlayVideo)?.let { settings.copy(wallpaper = it) } ?: settings
+        }
+    }
+
+    /** Writing stills is what ends a live wallpaper: on the home screen, and on the lock screen where it runs too. */
+    suspend fun replaceLiveWithStill(now: Long): LiveOffResult = APPLYING.withLock {
+        val wallpaper = store.settings.first().wallpaper
+        val orientation = orientationNow()
+        val candidates = stillsFirstFor(wallpaper, orientation)
+        if (candidates.isEmpty()) return@withLock LiveOffResult.NoStill
+        // A missing file drops its entry in writeBitmap; the next still takes its place.
+        val homeStill = candidates.firstOrNull { writeBitmap(it, WallpaperTarget.Home) } ?: return@withLock LiveOffResult.WriteFailed
+        if (LiveWallpaper.isOnLock(context)) {
+            val lockOrientation = setter.naturalOrientation()
+            val lockCanvas = setter.canvasFor(lockOrientation)
+            val written = stillsFirstFor(store.settings.first().wallpaper, lockOrientation).any { writeBitmap(it, WallpaperTarget.Lock, lockCanvas) }
+            if (!written) return@withLock LiveOffResult.WriteFailed
+        }
+        val homeId = setter.homeWallpaperId() ?: WallpaperSettings.NO_WALLPAPER_ID
+        store.updateSettings { it.copy(wallpaper = it.wallpaper.recordApplied(homeStill, WallpaperTarget.Home, now, homeId)) }
+        LiveOffResult.Done
+    }
+
+    /** The choice for [orientation] if it is a still, then its other stills, then the other orientation's. */
+    private fun stillsFirstFor(wallpaper: WallpaperSettings, orientation: WallpaperOrientation): List<WallpaperEntry> {
+        val own = wallpaper.entriesFor(orientation).filter { !it.isVideo }
+        val current = wallpaper.currentFor(orientation)?.takeUnless { it.isVideo }
+        val others = wallpaper.entries.filter { !it.isVideo && it.orientation != orientation }
+        return (listOfNotNull(current) + own + others).distinctBy { it.id }
+    }
+
     /** No-op without a next picture: a redraw costs a wallpaper write and a palette recalculation. */
     suspend fun advance(now: Long): Boolean = APPLYING.withLock { advanceLocked(now) }
 
@@ -91,7 +132,7 @@ class WallpaperRotation(private val context: Context) {
         canvas: Pair<Int, Int> = setter.canvasSize(),
     ): Boolean {
         val (width, height) = canvas
-        val source = library.load(entry.id, longestEdge = maxOf(width, height) * SOURCE_HEADROOM)
+        val source = library.loadFor(entry, width, height)
 
         if (source == null) {
             // Drop a missing file, or the slideshow stops on it every time round.
@@ -131,8 +172,8 @@ class WallpaperRotation(private val context: Context) {
         /** One write at a time: racing writes left the wall and the store disagreeing. */
         private val APPLYING = Mutex()
 
-        /** The stored copy is read a little larger than the screen, so a zoom has pixels left. */
-        internal const val SOURCE_HEADROOM = 2
+        /** The orientation the last turn pick was made in; process-wide, since the activity is relaunched mid-turn. */
+        private var pickedAfter: WallpaperOrientation? = null
 
         /** An overdue alarm could fire inside the same rescheduling that just applied a picture. */
         private const val MIN_LEAD_MS = 5_000L
@@ -150,3 +191,5 @@ class WallpaperRotation(private val context: Context) {
         private const val REQUEST_CODE = 0x5741
     }
 }
+
+enum class LiveOffResult { Done, NoStill, WriteFailed }

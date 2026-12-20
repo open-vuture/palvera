@@ -3,6 +3,12 @@ package com.openvuture.palvera.ui.island
 import android.os.SystemClock
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -101,21 +107,25 @@ private fun MediaPanel(playing: NowPlaying, actions: IslandActions, modifier: Mo
                 progress = rememberPlaybackProgress(playing),
                 accent = MaterialTheme.colorScheme.primary,
                 track = MaterialTheme.colorScheme.outline,
-                onSeek = { fraction ->
-                    playing.duration?.let { actions.onSeek((it * fraction).toLong()) }
-                },
+                // Shows the position only: a sideways drag on the island turns the page.
+                onSeek = null,
             )
         }
 
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
+            // Filled plates never touch.
+            horizontalArrangement = Arrangement.spacedBy(Palvera.space.md, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TransportControls(
                 isPlaying = playing.isPlaying,
                 tint = MaterialTheme.colorScheme.onSurface,
-                size = Palvera.space.xxxl,
+                size = IslandMetrics.playerButton,
+                plate = IslandPlayerPlate,
+                // Play and pause lead on the accent; skipping stays on the neutral plate (user, 2026-12-19).
+                mainPlate = MaterialTheme.colorScheme.primary,
+                mainTint = MaterialTheme.colorScheme.onPrimary,
                 canSkipPrevious = playing.canSkipPrevious,
                 canSkipNext = playing.canSkipNext,
                 onPrevious = actions.onPrevious,
@@ -167,3 +177,32 @@ private fun rememberPlaybackProgress(playing: NowPlaying): State<Float> {
 }
 
 private const val TICK_MS = 1_000L
+
+/** Quiet plates for the player keys (user, 2026-12-19: white plates were too loud): a dark lift off the black. */
+private val IslandPlayerPlate = androidx.compose.ui.graphics.Color(0xFF2A2A2A)
+
+/** Which page is on show; the island turns pages with a sideways swipe. */
+@Composable
+internal fun PageDots(page: Int, pages: Int, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.island_page_of, page + 1, pages)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(IslandMetrics.pageDotsHeight)
+            .padding(bottom = Palvera.space.md)
+            .semantics { contentDescription = label },
+        horizontalArrangement = Arrangement.spacedBy(Palvera.space.sm, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(pages) { index ->
+            Box(
+                Modifier
+                    .size(IslandMetrics.pageDot)
+                    .background(
+                        if (index == page) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                        CircleShape,
+                    ),
+            )
+        }
+    }
+}

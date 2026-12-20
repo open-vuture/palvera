@@ -18,6 +18,7 @@ import com.openvuture.palvera.launcher.DefaultWallpapers
 import com.openvuture.palvera.launcher.WallpaperCandidate
 import com.openvuture.palvera.launcher.WallpaperLibrary
 import com.openvuture.palvera.launcher.WallpaperMedia
+import com.openvuture.palvera.launcher.LiveOffResult
 import com.openvuture.palvera.launcher.WallpaperRotation
 import com.openvuture.palvera.launcher.WallpaperSetter
 import com.openvuture.palvera.launcher.live.LiveWallpaper
@@ -212,14 +213,40 @@ class WallpaperController(
         startEngineOnBlossom()
     }
 
+    /** Turns Palvera's live wallpaper off the only way an app can: by putting a still on the home screen. */
+    fun turnOffLive() {
+        scope.launch {
+            when (rotation.replaceLiveWithStill(System.currentTimeMillis())) {
+                LiveOffResult.Done -> Unit
+                LiveOffResult.NoStill -> report(appContext.getString(R.string.wallpaper_live_off_needs_still))
+                LiveOffResult.WriteFailed -> report(appContext.getString(R.string.wallpaper_live_off_failed))
+            }
+            refreshLiveActive()
+        }
+    }
+
+    /** Another picture of the kind up now; set like a pick, so one of the chosen transitions plays. */
+    fun showRandom() {
+        scope.launch {
+            val wallpaper = store.settings.first().wallpaper
+            val next = wallpaper.randomOfSameKind(rotation.orientationNow())
+            if (next == null) {
+                report(appContext.getString(R.string.wallpaper_random_none))
+                return@launch
+            }
+            // A gesture acts on the home screen; it never rewrites where the slideshow and the deck put pictures.
+            set(next.id, if (wallpaper.target == WallpaperTarget.Lock) WallpaperTarget.Home else wallpaper.target, rememberTarget = false)
+        }
+    }
+
     /** Puts [id] up on [target]; success is silent, only failures or a deferred orientation are said. */
-    fun set(id: String, target: WallpaperTarget) {
+    fun set(id: String, target: WallpaperTarget, rememberTarget: Boolean = true) {
         scope.launch {
             // The widgets step aside now, before the new picture's layout is stored under them.
             val ticket = if (changesHomeNow(id, target)) WallpaperTransitionClock.announce(id) else null
             var awaited = false
             val applied = try {
-                persist(applyWhen = { _, _ -> id }, target = target) { it.copy(target = target) }.also {
+                persist(applyWhen = { _, _ -> id }, target = target) { if (rememberTarget) it.copy(target = target) else it }.also {
                     if (ticket != null) awaitChangeDrawn(ticket, it)
                     awaited = true
                 }
@@ -268,11 +295,12 @@ class WallpaperController(
         persist(applyWhen = { before, _ -> entry.id.takeIf { it == before.homeEntryId } }, target = WallpaperTarget.Home) { it.withEntry(entry) }
     }
 
-    /** With the live wallpaper up only the shown id is recorded; otherwise the choice is written. */
+    /** With the live wallpaper up only the shown id is recorded; otherwise the choice is written. Then the next turn's picture is picked. */
     fun onOrientationChanged() {
         scope.launch {
             if (!LiveWallpaper.isActive(appContext)) {
                 rotation.applyForOrientation(System.currentTimeMillis())
+                rotation.pickForNextTurn()
                 return@launch
             }
             val wallId = withContext(Dispatchers.IO) { setter.homeWallpaperId() }
@@ -286,6 +314,7 @@ class WallpaperController(
                 )
                 if (updated == wallpaper) settings else settings.copy(wallpaper = updated)
             }
+            rotation.pickForNextTurn()
         }
     }
 

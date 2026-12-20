@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.openvuture.palvera.data.IslandSettings
 import com.openvuture.palvera.ui.island.AlarmGlyph
 import com.openvuture.palvera.ui.island.ChargingGlyph
+import com.openvuture.palvera.ui.island.IslandTheme
 import com.openvuture.palvera.ui.island.MediaGlyph
 import com.openvuture.palvera.ui.island.NotificationGlyph
 import com.openvuture.palvera.ui.theme.IslandMetrics
@@ -58,7 +59,7 @@ fun IslandPreview(island: IslandSettings, modifier: Modifier = Modifier) {
             )
         }
 
-        Capsule(island, Modifier.align(Alignment.TopCenter))
+        IslandTheme { Capsule(island, Modifier.align(Alignment.TopCenter)) }
     }
 }
 

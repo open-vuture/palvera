@@ -1,13 +1,13 @@
 package com.openvuture.palvera.ui.onboarding
 
-import com.openvuture.palvera.data.FirstStartStore
+import com.openvuture.palvera.data.FirstStartMemory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** In the view model: Android's answers relaunch the activity, and the user must return to their card. */
 class FirstStartController(
-    private val store: FirstStartStore,
+    private val store: FirstStartMemory,
     private val versionCode: Int,
 ) {
     private val current = MutableStateFlow<FirstStartScreen>(FirstStartScreen.None)
@@ -84,9 +84,16 @@ class FirstStartController(
         show(setupStart(facts))
     }
 
-    fun closeUpdateNote(facts: FirstStartFacts) {
-        // A late tap on the fading card would bring the network note back.
+    fun closeUpdateNote() {
+        // A late tap on the fading card would bring the support note back.
         if (current.value != FirstStartScreen.UpdateNote) return
+        show(FirstStartScreen.SupportNote)
+    }
+
+    /** The version counts as seen only here: a process death on the support note shows both notes again. */
+    fun closeSupportNote(facts: FirstStartFacts) {
+        // A late tap on the fading card would bring the network note back.
+        if (current.value != FirstStartScreen.SupportNote) return
         store.markTourDone()
         store.markVersionSeen(versionCode)
         val needsNetwork = !facts.hasNetwork && facts.isUpdateCheckOn

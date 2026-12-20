@@ -51,7 +51,7 @@ class OutlineProgramTest {
     }
 
     @Test
-    fun the_subject_is_absent_at_the_start_and_shown_at_the_end() {
+    fun every_style_starts_on_the_old_picture_and_ends_on_the_new_one() {
         val source = InstrumentationRegistry.getInstrumentation().targetContext.assets
             .open(OutlineProgram.FRAGMENT_ASSET).bufferedReader().use { it.readText() }
         val program = OutlineProgram(source)
@@ -62,14 +62,17 @@ class OutlineProgramTest {
         upload(textures[1], Bitmap.createBitmap(IntArray(size * size) { Color.RED }, size, size, Bitmap.Config.ARGB_8888))
         upload(textures[2], Bitmap.createBitmap(maps.field, size, size, Bitmap.Config.ARGB_8888))
         upload(textures[3], Bitmap.createBitmap(maps.order, size, size, Bitmap.Config.ARGB_8888))
-        val plan = OutlinePlan(size, size, 2f, floatArrayOf(1f, 1f, 1f), maps.centerX, maps.centerY, style = 0, reveal = 0, width = size, height = size)
-
         GLES20.glViewport(0, 0, size, size)
-        program.draw(textures[0], textures[1], textures[2], textures[3], plan, progress = 0f)
-        assertTrue("start shows the old picture", centre()[0] < 30)
-        program.draw(textures[0], textures[1], textures[2], textures[3], plan, progress = 1f)
-        assertTrue("end shows the new picture", centre()[0] > 220)
-        assertTrue("no GL error", GLES20.glGetError() == GLES20.GL_NO_ERROR)
+        // Styles 0-3 with a background reveal, 4-7 the mechanics that bring their own.
+        for (style in 0..7) {
+            val plan = OutlinePlan(size, size, 2f, floatArrayOf(1f, 1f, 1f), maps.centerX, maps.centerY, style = style, reveal = style % 5, width = size, height = size)
+            program.draw(textures[0], textures[1], textures[2], textures[3], plan, progress = 0f)
+            assertTrue("style $style starts on the old picture", centre()[0] < 30)
+            program.draw(textures[0], textures[1], textures[2], textures[3], plan, progress = 0.5f)
+            program.draw(textures[0], textures[1], textures[2], textures[3], plan, progress = 1f)
+            assertTrue("style $style ends on the new picture", centre()[0] > 220)
+            assertTrue("style $style draws without a GL error", GLES20.glGetError() == GLES20.GL_NO_ERROR)
+        }
     }
 
     private fun centre(): IntArray {

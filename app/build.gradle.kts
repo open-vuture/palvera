@@ -23,8 +23,8 @@ android {
         // 26 is the floor for adaptive icons and app shortcuts, both of which a launcher needs.
         minSdk = 26
         targetSdk = 36
-        versionCode = 49
-        versionName = "0.6.1"
+        versionCode = 68
+        versionName = "0.6.2"
         // Each minor step from 0.6 on carries a flower name, A to Z (docs/releasing.md); blank for 0.5.
         buildConfigField("String", "RELEASE_NAME", "\"Azalea\"")
         // -PpalveraUpdateSource=test asks the server in the local, untracked property palveraTestReleasesUrl (docs/update-check.md).

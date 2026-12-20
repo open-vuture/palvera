@@ -154,4 +154,68 @@ class HomeGestureTest {
     fun `only edge swipes have a same-direction second form`() {
         assertNull(sameDirectionEdgeSwipe(HomeGesture.SwipeUp, Offset(200f, 0f)))
     }
+
+    @Test
+    fun `a double tap drag takes the direction it mostly went`() {
+        assertEquals(HomeGesture.DoubleTapDragUp, holdDragFor(Offset(5f, -20f)))
+        assertEquals(HomeGesture.DoubleTapDragDown, holdDragFor(Offset(-5f, 20f)))
+        assertEquals(HomeGesture.DoubleTapDragLeft, holdDragFor(Offset(-20f, 5f)))
+        assertEquals(HomeGesture.DoubleTapDragRight, holdDragFor(Offset(20f, -5f)))
+    }
+
+    private val cornered = config.copy(
+        heightPx = 2000f,
+        cornerSizePx = 120f,
+        cornerTopInsetPx = 60f,
+        cornerBottomInsetPx = 80f,
+        cornerDecidePx = 50f,
+        corners = setOf(HomeGesture.CornerTopLeft, HomeGesture.CornerBottomRight),
+    )
+
+    @Test
+    fun `a diagonal from a bound corner towards the middle is that corner`() {
+        assertEquals(HomeGesture.CornerTopLeft, gestureFor(Offset(80f, 100f), Offset(60f, 70f), cornered))
+        assertEquals(HomeGesture.CornerBottomRight, gestureFor(Offset(920f, 1880f), Offset(-70f, -60f), cornered))
+    }
+
+    @Test
+    fun `a stroke from a bound corner waits until it has travelled far enough to judge`() {
+        assertNull(gestureFor(Offset(80f, 100f), Offset(20f, 25f), cornered))
+    }
+
+    @Test
+    fun `a straight stroke from a bound corner stays the edge swipe or vertical swipe it was`() {
+        assertEquals(HomeGesture.EdgeSwipeLeft, gestureFor(Offset(80f, 100f), Offset(200f, 10f), cornered))
+        assertEquals(HomeGesture.SwipeUp, gestureFor(Offset(920f, 1880f), Offset(-5f, -200f), cornered))
+    }
+
+    @Test
+    fun `an unbound corner and the system insets are not corners`() {
+        assertEquals(HomeGesture.EdgeSwipeRight, gestureFor(Offset(920f, 100f), Offset(-70f, 60f), cornered))
+        // Above the top inset belongs to the shade.
+        assertNull(boundCornerAt(Offset(80f, 40f), cornered))
+        // Below the bottom inset belongs to the assistant's corner swipe.
+        assertNull(boundCornerAt(Offset(920f, 1950f), cornered))
+    }
+
+    @Test
+    fun `a diagonal heading out of the screen is not a corner swipe`() {
+        assertEquals(false, isInwardDiagonal(HomeGesture.CornerTopLeft, Offset(-60f, -60f)))
+    }
+
+    @Test
+    fun `corner progress runs along the diagonal`() {
+        assertEquals(0.5f, progressOf(HomeGesture.CornerTopLeft, Offset(106.066f, 106.066f), cornered), 0.001f)
+    }
+
+    @Test
+    fun `a short diagonal flick from a bound corner counts once the finger lifts`() {
+        assertEquals(HomeGesture.CornerTopLeft, gestureFor(Offset(80f, 100f), Offset(20f, 25f), cornered, lifted = true))
+    }
+
+    @Test
+    fun `a short straight flick from a bound corner is decided at once, as before corners existed`() {
+        assertEquals(HomeGesture.EdgeSwipeLeft, gestureFor(Offset(80f, 100f), Offset(30f, 2f), cornered))
+    }
 }
+

@@ -14,7 +14,10 @@ import com.openvuture.palvera.ui.theme.WallpaperBrightness
 data class PalveraUiState(
     val loading: Boolean = true,
     val apps: List<InstalledApp> = emptyList(),
+    /** By name: every picker lists these. */
     val visibleApps: List<SearchResult.App> = emptyList(),
+    /** The same apps in the order the drawer shows them. */
+    val drawerApps: List<SearchResult.App> = emptyList(),
     /** Filtered for display: never written back. See [HomeLayoutController.visible]. */
     val layouts: HomeLayouts = HomeLayouts(),
     /** The shape of the window the home screen was last measured in. */

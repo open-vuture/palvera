@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -34,6 +35,18 @@ enum class HomeGesture {
     CutoutTap,
     LongPress,
 
+    /** A double tap whose second tap stays down and drags; the direction is decided once. */
+    DoubleTapDragUp,
+    DoubleTapDragDown,
+    DoubleTapDragLeft,
+    DoubleTapDragRight,
+
+    /** A diagonal swipe that starts in a corner square and heads into the screen. */
+    CornerTopLeft,
+    CornerTopRight,
+    CornerBottomLeft,
+    CornerBottomRight,
+
     // On the closed corner button, recognised by its own loop (`ui/menu/CornerButtonGestures.kt`).
     ButtonDoubleTap,
     ButtonTripleTap,
@@ -54,8 +67,10 @@ sealed interface HomeGestureEvent {
         val gesture: HomeGesture,
         val progress: Float,
         val flung: Boolean,
+        /** Pulled past the threshold and pushed back under it: a cancel, even when flicked at the end. */
+        val retreated: Boolean = false,
     ) : HomeGestureEvent {
-        val committed: Boolean get() = flung || progress >= GestureMetrics.COMMIT_FRACTION
+        val committed: Boolean get() = !retreated && (flung || progress >= GestureMetrics.COMMIT_FRACTION)
     }
 
     /** Apart from [DragEnd]: the glow stops at lift, while a held-back edge-swipe end is still pending. */
@@ -64,9 +79,24 @@ sealed interface HomeGestureEvent {
     /** Live stroke count even while the end is held back; never held back and never replayed. */
     data class StrokeCounted(val gesture: HomeGesture, val count: Int) : HomeGestureEvent
 
+    /** Sent when the press comes down, so a repeat is felt at once, not only on lift. */
     data class TapCounted(val position: Offset, val count: Int) : HomeGestureEvent
 
+    /** The second press of a double tap is held still: a drag may follow. [HoldReleased] ends it. */
+    data class HoldArmed(val position: Offset) : HomeGestureEvent
+    data object HoldReleased : HomeGestureEvent
+
+    /** The counted press became something else (a swipe, a long press): its rings fade at once. */
+    data object TapsDropped : HomeGestureEvent
+
     data class Fired(val gesture: HomeGesture) : HomeGestureEvent
+
+    /** A double tap and drag: [travel] is the whole way from where the second tap came down. */
+    data class HoldDragStart(val gesture: HomeGesture, val at: Offset) : HomeGestureEvent
+    data class HoldDrag(val gesture: HomeGesture, val travel: Offset) : HomeGestureEvent
+
+    /** Also sent when the loop is cut off, then not [lifted]: a lock or app must not fire on a cancel. */
+    data class HoldDragEnd(val gesture: HomeGesture, val lifted: Boolean) : HomeGestureEvent
 }
 
 /** Distances in pixels, because a pointer handler has no density. */
@@ -91,6 +121,17 @@ data class HomeGestureConfig(
     val swipeDownTopPx: Float = 0f,
     /** Below this line gesture navigation's swipe home takes the same stroke. */
     val swipeUpBottomPx: Float = Float.POSITIVE_INFINITY,
+    /** Bound double tap drags; any other direction stays a plain swipe after a tap. */
+    val holdDrags: Set<HomeGesture> = emptySet(),
+    val heightPx: Float = 0f,
+    /** Side of the square in each corner a corner swipe starts in, inside the system gesture insets. */
+    val cornerSizePx: Float = 0f,
+    /** Top and bottom system gesture insets: the shade and the assistant's corner swipe live there. */
+    val cornerTopInsetPx: Float = 0f,
+    val cornerBottomInsetPx: Float = 0f,
+    /** A stroke from a bound corner is only judged after this much travel; at the touch slop its angle is noise. */
+    val cornerDecidePx: Float = 0f,
+    val corners: Set<HomeGesture> = emptySet(),
 )
 
 internal fun HomeGestureConfig.awaitsSecondSwipe(gesture: HomeGesture): Boolean = when (gesture) {
@@ -162,17 +203,18 @@ fun Modifier.homeGestures(
         if (dragged.recognised) return@awaitEachGesture
         if (dragged.travel.getDistance() > slop) return@awaitEachGesture
 
-        // No double-tap wait on the cutout: nothing is bound to a double tap there.
-        if (config.cutout?.contains(down.position) == true) {
-            onEvent(HomeGestureEvent.Fired(HomeGesture.CutoutTap))
+        // The camera takes a double tap (user, 2026-12-19): both taps on the cutout, a single one does nothing.
+        config.cutout?.takeIf { it.contains(down.position) }?.let { cutout ->
+            onEvent(HomeGestureEvent.TapCounted(down.position, 1))
+            val second = awaitRepeatTap(config, onEvent, count = 2) ?: return@awaitEachGesture
+            if (cutout.contains(second)) onEvent(HomeGestureEvent.Fired(HomeGesture.CutoutTap))
             return@awaitEachGesture
         }
 
         // Tap count starts at the first tap so the count shows before the bound action fires.
         onEvent(HomeGestureEvent.TapCounted(down.position, 1))
 
-        val second = awaitRepeatTap(config, onEvent) ?: return@awaitEachGesture
-        onEvent(HomeGestureEvent.TapCounted(second, 2))
+        awaitRepeatTap(config, onEvent, count = 2, mayHoldDrag = true) ?: return@awaitEachGesture
 
         if (!config.tripleTap) {
             onEvent(HomeGestureEvent.Fired(HomeGesture.DoubleTap))
@@ -181,12 +223,11 @@ fun Modifier.homeGestures(
 
         // Only wait for a third tap when one is bound; a non-tap third press settles the double first.
         var doubleSettled = false
-        val third = awaitRepeatTap(config, onEvent) {
+        val third = awaitRepeatTap(config, onEvent, count = 3) {
             doubleSettled = true
             onEvent(HomeGestureEvent.Fired(HomeGesture.DoubleTap))
         }
         if (third != null) {
-            onEvent(HomeGestureEvent.TapCounted(third, 3))
             onEvent(HomeGestureEvent.Fired(HomeGesture.TripleTap))
         } else if (!doubleSettled) {
             onEvent(HomeGestureEvent.Fired(HomeGesture.DoubleTap))
@@ -198,48 +239,134 @@ fun Modifier.homeGestures(
 private suspend fun AwaitPointerEventScope.awaitRepeatTap(
     config: HomeGestureConfig,
     onEvent: (HomeGestureEvent) -> Unit,
+    count: Int,
+    mayHoldDrag: Boolean = false,
     onNotATap: () -> Unit = {},
 ): Offset? {
     val down = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) {
         awaitFirstDown(requireUnconsumed = false)
     } ?: return null
+    // A press a child took (an app icon) is no repeat: no count, no hold.
+    val free = !down.isConsumed
+    if (free) onEvent(HomeGestureEvent.TapCounted(down.position, count))
 
     val slop = viewConfiguration.touchSlop
     val velocity = VelocityTracker()
     velocity.addPosition(down.uptimeMillis, down.position)
+    val press = PressTrack()
+    // With double tap and drag bound, a second press that pauses before moving is still that drag, never a long press into editing.
+    val waitsForHoldDrag = mayHoldDrag && config.holdDrags.isNotEmpty()
+    var armed = false
+    var holdEnded = false
+    // Every way out but the hold drag ends the hold, a cancelled pointer loop included; the drag ends it with HoldDragEnd.
+    fun endHold() {
+        if (armed && !holdEnded) onEvent(HomeGestureEvent.HoldReleased)
+        holdEnded = true
+    }
+    try {
+        // A press still held after HOLD_ARM_MS is a hold: it is shown and felt before the drag starts.
+        if (waitsForHoldDrag && free &&
+            withTimeoutOrNull(GestureMetrics.HOLD_ARM_MS) { trackUntilMovedOrLifted(down, slop, velocity, press) } == null && !press.taken
+        ) {
+            armed = true
+            onEvent(HomeGestureEvent.HoldArmed(down.position))
+        }
+        // Bounded by the long press: a press held that long is no longer the next tap.
+        val decidedInTime = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis - if (armed) GestureMetrics.HOLD_ARM_MS else 0L) {
+            trackUntilMovedOrLifted(down, slop, velocity, press)
+        } != null
+        if (waitsForHoldDrag && !press.taken && !decidedInTime) trackUntilMovedOrLifted(down, slop, velocity, press)
+
+        val travel = press.travel
+        val stillDown = press.stillDown
+        val taken = press.taken
+        val moved = travel.getDistance() > slop
+        val holdDrag = holdDragFor(travel).takeIf { it in config.holdDrags }
+        val becomesHoldDrag = mayHoldDrag && moved && stillDown && free && !taken && holdDrag != null
+        if (!becomesHoldDrag) endHold()
+
+        // A hold let go without moving is neither a tap nor a long press, whenever it lifts.
+        if (!stillDown && !moved && free && !taken && !armed) return down.position
+
+        onNotATap()
+        // The rings promised a repeat; whatever this press turns into, it is not one.
+        if (free && !becomesHoldDrag) onEvent(HomeGestureEvent.TapsDropped)
+        if (taken || armed && !moved) return null
+
+        if (becomesHoldDrag && holdDrag != null) {
+            holdEnded = true
+            followHoldDrag(down, travel, holdDrag, onEvent)
+            return null
+        }
+
+        when {
+            // Phase 1's long press, reached a tap later.
+            stillDown && !moved && !down.isConsumed && !waitsForHoldDrag ->
+                onEvent(HomeGestureEvent.Fired(HomeGesture.LongPress))
+
+            moved || stillDown ->
+                followDrag(down, travel, stillDown, velocity, config, onEvent)
+                    .end?.let { end -> reportDrag(end, config, onEvent) }
+        }
+        return null
+    } finally {
+        endHold()
+    }
+}
+
+private class PressTrack {
     var travel = Offset.Zero
     var stillDown = true
-
-    // Bounded by the long press: a press held that long is no longer the next tap.
     var taken = false
-    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-        while (stillDown && travel.getDistance() <= slop) {
-            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-            if (change.isConsumed) {
-                taken = true
+}
+
+private suspend fun AwaitPointerEventScope.trackUntilMovedOrLifted(down: PointerInputChange, slop: Float, velocity: VelocityTracker, press: PressTrack) {
+    while (press.stillDown && !press.taken && press.travel.getDistance() <= slop) {
+        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+        if (change.isConsumed) {
+            press.taken = true
+            break
+        }
+        press.travel += change.positionChange()
+        velocity.addPosition(change.uptimeMillis, change.position)
+        press.stillDown = change.pressed
+    }
+}
+
+/** Every move counts however short: a discrete action fires on release, a slider follows [travel]. */
+private suspend fun AwaitPointerEventScope.followHoldDrag(
+    down: PointerInputChange,
+    startTravel: Offset,
+    gesture: HomeGesture,
+    onEvent: (HomeGestureEvent) -> Unit,
+) {
+    var travel = startTravel
+    var lifted = false
+    onEvent(HomeGestureEvent.HoldDragStart(gesture, down.position))
+    try {
+        onEvent(HomeGestureEvent.HoldDrag(gesture, travel))
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            travel += change.positionChange()
+            change.consume()
+            if (!change.pressed) {
+                // A system cancel also reports the pointer up, but as a cancel-type event.
+                lifted = event.type == PointerEventType.Release
                 break
             }
-            travel += change.positionChange()
-            velocity.addPosition(change.uptimeMillis, change.position)
-            stillDown = change.pressed
+            onEvent(HomeGestureEvent.HoldDrag(gesture, travel))
         }
+    } finally {
+        onEvent(HomeGestureEvent.HoldDragEnd(gesture, lifted))
     }
+}
 
-    val moved = travel.getDistance() > slop
-    if (!stillDown && !moved && !down.isConsumed && !taken) return down.position
-
-    onNotATap()
-    if (taken) return null
-    when {
-        // Phase 1's long press, reached a tap later.
-        stillDown && !moved && !down.isConsumed ->
-            onEvent(HomeGestureEvent.Fired(HomeGesture.LongPress))
-
-        moved || stillDown ->
-            followDrag(down, travel, stillDown, velocity, config, onEvent)
-                .end?.let { end -> reportDrag(end, config, onEvent) }
-    }
-    return null
+internal fun holdDragFor(travel: Offset): HomeGesture = when {
+    abs(travel.x) > abs(travel.y) ->
+        if (travel.x > 0) HomeGesture.DoubleTapDragRight else HomeGesture.DoubleTapDragLeft
+    travel.y < 0 -> HomeGesture.DoubleTapDragUp
+    else -> HomeGesture.DoubleTapDragDown
 }
 
 /** [end] is handed back: an edge swipe may still become the first half of a double. */
@@ -257,21 +384,24 @@ private suspend fun AwaitPointerEventScope.followDrag(
     velocity: VelocityTracker,
     config: HomeGestureConfig,
     onEvent: (HomeGestureEvent) -> Unit,
-    recognise: (start: Offset, travel: Offset) -> HomeGesture? = { start, travel ->
-        gestureFor(start, travel, config)
+    recognise: (start: Offset, travel: Offset, lifted: Boolean) -> HomeGesture? = { start, travel, lifted ->
+        gestureFor(start, travel, config, lifted)
     },
 ): DragOutcome {
     val slop = viewConfiguration.touchSlop
     var travel = startTravel
     var stillDown = startedDown
     var dragged: HomeGesture? = null
+    var peak = 0f
 
     // First position is reported with the start; waiting a move is the lag the drawer must not have.
-    fun begin() {
-        val recognised = recognise(down.position, travel) ?: return
+    fun begin(lifted: Boolean = false) {
+        val recognised = recognise(down.position, travel, lifted) ?: return
         dragged = recognised
         onEvent(HomeGestureEvent.DragStart(recognised, down.position))
-        onEvent(HomeGestureEvent.Drag(recognised, progressOf(recognised, travel, config)))
+        val progress = progressOf(recognised, travel, config)
+        peak = maxOf(peak, progress)
+        onEvent(HomeGestureEvent.Drag(recognised, progress))
     }
 
     // A flick can cross the slop and lift in one event, and is still a swipe.
@@ -291,9 +421,14 @@ private suspend fun AwaitPointerEventScope.followDrag(
         // Consumed once it is a home gesture, so an inner clickable is not also tapped by an edge swipe.
         change.consume()
 
+        val progress = progressOf(gesture, travel, config)
+        peak = maxOf(peak, progress)
         // `begin` already reported the first position, so the drag is not reported twice.
-        if (!justBegan) onEvent(HomeGestureEvent.Drag(gesture, progressOf(gesture, travel, config)))
+        if (!justBegan) onEvent(HomeGestureEvent.Drag(gesture, progress))
     }
+
+    // A short flick from a bound corner lifts before the angle was judged; judge it with what it has.
+    if (dragged == null && travel.getDistance() > slop) begin(lifted = true)
 
     val recognised = dragged ?: return DragOutcome(recognised = false, travel = travel)
     val speed = velocity.calculateVelocity()
@@ -304,11 +439,14 @@ private suspend fun AwaitPointerEventScope.followDrag(
     return DragOutcome(
         recognised = true,
         travel = travel,
-        end = HomeGestureEvent.DragEnd(
-            gesture = recognised,
-            progress = progressOf(recognised, travel, config),
-            flung = isFling(recognised, speed.x, speed.y),
-        ),
+        end = progressOf(recognised, travel, config).let { progress ->
+            HomeGestureEvent.DragEnd(
+                gesture = recognised,
+                progress = progress,
+                flung = isFling(recognised, speed.x, speed.y),
+                retreated = retreatedOf(peak, progress),
+            )
+        },
     )
 }
 
@@ -336,7 +474,8 @@ private suspend fun AwaitPointerEventScope.reportDrag(
         return
     }
 
-    onEvent(end)
+    // A second stroke pushed back calls off the whole gesture, the first stroke's single included.
+    if (second?.retreated != true) onEvent(end) else onEvent(end.copy(retreated = true))
     // Replayed in order and whole after the finger lifts.
     heldBack.forEach(onEvent)
     second?.let(onEvent)
@@ -364,8 +503,8 @@ private suspend fun AwaitPointerEventScope.awaitSecondSwipe(
     val outcome = followDrag(
         down, Offset.Zero, startedDown = true, velocity, config, onEvent,
         // The second stroke need not start in the edge band, only match the direction.
-        recognise = { start, travel ->
-            val recognised = gestureFor(start, travel, config)
+        recognise = { start, travel, lifted ->
+            val recognised = gestureFor(start, travel, config, lifted)
                 ?: sameDirectionEdgeSwipe(first, travel)
 
             // Counted once it drags the right way: a touch without travel is not a second stroke.
@@ -399,7 +538,15 @@ internal fun gestureFor(
     start: Offset,
     travel: Offset,
     config: HomeGestureConfig,
+    lifted: Boolean = false,
 ): HomeGesture? {
+    val corner = boundCornerAt(start, config)
+    if (corner != null && isInwardDiagonal(corner, travel)) {
+        // Only a stroke that still looks diagonal waits; a straight one is decided at the slop as before.
+        val judged = lifted || travel.getDistance() >= config.cornerDecidePx
+        return if (judged) corner else null
+    }
+
     val horizontal = abs(travel.x) > abs(travel.y)
 
     if (horizontal) {
@@ -420,6 +567,54 @@ internal fun gestureFor(
     return if (start.y >= config.swipeDownTopPx) HomeGesture.SwipeDown else null
 }
 
+/** The bound corner whose square [start] lies in, measured inside the system gesture insets. */
+internal fun boundCornerAt(start: Offset, config: HomeGestureConfig): HomeGesture? {
+    if (config.corners.isEmpty() || config.cornerSizePx <= 0f) return null
+    val left = start.x >= config.edgeExclusionPx && start.x < config.edgeExclusionPx + config.cornerSizePx
+    val rightEdge = config.widthPx - config.edgeExclusionPx
+    val right = start.x <= rightEdge && start.x > rightEdge - config.cornerSizePx
+    val top = start.y >= config.cornerTopInsetPx && start.y < config.cornerTopInsetPx + config.cornerSizePx
+    val bottomEdge = config.heightPx - config.cornerBottomInsetPx
+    val bottom = start.y <= bottomEdge && start.y > bottomEdge - config.cornerSizePx
+    val corner = when {
+        top && left -> HomeGesture.CornerTopLeft
+        top && right -> HomeGesture.CornerTopRight
+        bottom && left -> HomeGesture.CornerBottomLeft
+        bottom && right -> HomeGesture.CornerBottomRight
+        else -> null
+    }
+    return corner?.takeIf { it in config.corners }
+}
+
+/** Away from the corner on both axes, and neither axis more than twice the other (about 27 to 63 degrees). */
+internal fun isInwardDiagonal(corner: HomeGesture, travel: Offset): Boolean {
+    val (signX, signY) = inwardOf(corner) ?: return false
+    val inX = travel.x * signX
+    val inY = travel.y * signY
+    if (inX <= 0f || inY <= 0f) return false
+    return inX <= DIAGONAL_DOMINANCE * inY && inY <= DIAGONAL_DOMINANCE * inX
+}
+
+private fun inwardOf(corner: HomeGesture): Pair<Float, Float>? = when (corner) {
+    HomeGesture.CornerTopLeft -> 1f to 1f
+    HomeGesture.CornerTopRight -> -1f to 1f
+    HomeGesture.CornerBottomLeft -> 1f to -1f
+    HomeGesture.CornerBottomRight -> -1f to -1f
+    else -> null
+}
+
+private const val DIAGONAL_DOMINANCE = 2f
+private const val HALF_SQRT_TWO = 0.70710677f
+
+private fun inwardTravel(corner: HomeGesture, x: Float, y: Float): Float? {
+    val (signX, signY) = inwardOf(corner) ?: return null
+    return (x * signX + y * signY) * HALF_SQRT_TWO
+}
+
+/** Past the threshold once and back under it at the lift: the user pushed the swipe back to call it off. */
+internal fun retreatedOf(peak: Float, progress: Float): Boolean =
+    peak >= GestureMetrics.COMMIT_FRACTION && progress < GestureMetrics.COMMIT_FRACTION
+
 /** How far through its full travel a drag is, clamped so an overshoot does not report past 1. */
 internal fun progressOf(
     gesture: HomeGesture,
@@ -431,7 +626,7 @@ internal fun progressOf(
         HomeGesture.SwipeDown -> travel.y to config.verticalTravelPx
         HomeGesture.EdgeSwipeLeft -> travel.x to config.edgeTravelPx
         HomeGesture.EdgeSwipeRight -> -travel.x to config.edgeTravelPx
-        else -> return 0f
+        else -> (inwardTravel(gesture, travel.x, travel.y) ?: return 0f) to config.edgeTravelPx
     }
     if (full <= 0f) return 0f
     return (distance / full).coerceIn(0f, 1f)
@@ -444,6 +639,6 @@ private fun isFling(gesture: HomeGesture, velocityX: Float, velocityY: Float): B
         HomeGesture.SwipeDown -> velocityY >= fling
         HomeGesture.EdgeSwipeLeft -> velocityX >= fling
         HomeGesture.EdgeSwipeRight -> -velocityX >= fling
-        else -> false
+        else -> (inwardTravel(gesture, velocityX, velocityY) ?: return false) >= fling
     }
 }

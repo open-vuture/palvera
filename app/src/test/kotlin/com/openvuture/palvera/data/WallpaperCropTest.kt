@@ -146,4 +146,42 @@ class WallpaperCropTest {
 
         assertTrue(attempt.exceptionOrNull() is IllegalArgumentException)
     }
+
+    /** Decoded at [neededSourceEdge], the crop still has at least one source pixel per screen pixel. */
+    private fun assertSharpAfterDecode(sourceWidth: Int, sourceHeight: Int, entry: WallpaperEntry) {
+        val edge = neededSourceEdge(sourceWidth, sourceHeight, screenWidth, screenHeight, entry)
+        val shrink = edge.toFloat() / maxOf(sourceWidth, sourceHeight)
+        val decodedWidth = (sourceWidth * shrink).toInt()
+        val decodedHeight = (sourceHeight * shrink).toInt()
+        val result = window(decodedWidth, decodedHeight, entry)
+
+        assertTrue("edge $edge above the picture", edge <= maxOf(sourceWidth, sourceHeight))
+        if (shrink < 1f) {
+            assertTrue("width ${result.source.width} < ${result.destination.width}", result.source.width >= result.destination.width - 1)
+            assertTrue("height ${result.source.height} < ${result.destination.height}", result.source.height >= result.destination.height - 1)
+        }
+    }
+
+    @Test
+    fun `needed edge keeps every fit and zoom sharp`() {
+        val pictures = listOf(4000 to 3000, 3000 to 4000, 1000 to 4000, 8000 to 2000, 6000 to 6000)
+        for ((width, height) in pictures) {
+            for (fit in WallpaperFit.entries) {
+                for (zoom in listOf(1f, 1.5f, 2.5f)) assertSharpAfterDecode(width, height, entry(fit, zoom))
+            }
+        }
+    }
+
+    @Test
+    fun `needed edge stays below the old twice-the-screen read for a plain fill`() {
+        // 48 MP photo on the reference phone: the old rule decoded 4800 px, a fill at zoom 1 needs 3200, 4000 with margin.
+        val edge = neededSourceEdge(8000, 6000, screenWidth, screenHeight, entry(WallpaperFit.Fill))
+
+        assertEquals(4001, edge)
+    }
+
+    @Test
+    fun `needed edge never asks for more than the picture has`() {
+        assertEquals(500, neededSourceEdge(500, 400, screenWidth, screenHeight, entry(WallpaperFit.Fill, zoom = 3f)))
+    }
 }

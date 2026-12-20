@@ -1,17 +1,19 @@
 package com.openvuture.palvera.launcher.island
 
 import android.content.Context
+import android.os.SystemClock
 import com.openvuture.palvera.data.IslandSettings
 import com.openvuture.palvera.launcher.NowPlaying
+import com.openvuture.palvera.launcher.PalveraNotificationListener
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -34,29 +36,38 @@ class IslandController(
 
     private val model = MutableStateFlow(IslandModel())
 
+    private var arrivalsSeen = 0
+    private var arrivedAt = 0L
+
     val state: StateFlow<IslandState> = model
-        .map { it.toState() }
+        .map { current ->
+            if (current.arrivals != arrivalsSeen) {
+                arrivalsSeen = current.arrivals
+                arrivedAt = SystemClock.elapsedRealtime()
+            }
+            current.toState(arrivedAt)
+        }
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, IslandState.Hidden)
 
     fun start() {
         scope.launch { collectSources() }
-        scope.launch { retireHeadWhenItsTimeIsUp() }
     }
 
-    /** Ignored when there is nothing to open. */
     fun toggleExpanded() {
-        model.update { current ->
-            if (current.showing == null) current else current.copy(expanded = !current.expanded)
-        }
+        model.update { it.toggled() }
     }
 
-    /** Ignored while closed: the window sees every outside touch and would cut notices short. */
+    /** A tap outside the open panel closes it; the page stays where it is. */
     fun dismiss() {
-        model.update { if (it.expanded) it.dropHead() else it }
+        model.update { it.closed() }
     }
 
-    /** Notifications leave; standing sources are muted until the next unlock. */
+    /** Plus one is the next page, minus one the previous. */
+    fun turnPage(step: Int) {
+        model.update { it.turned(step) }
+    }
+
     fun swipeAway(key: String) {
         model.update { it.swipedAway(key) }
     }
@@ -73,7 +84,12 @@ class IslandController(
 
             coroutineScope {
                 if (IslandSourceKind.Media in active) {
-                    launch { media.observe(nowPlaying).collectInto(IslandSourceKind.Media) }
+                    // Only while the app still shows its player: a session can outlive both player and app.
+                    val withPlayer = combine(nowPlaying, PalveraNotificationListener.mediaPackages) { playing, players ->
+                        // Unknown players (listener not connected) keep the track rather than drop it.
+                        playing?.takeIf { players == null || it.packageName in players }
+                    }
+                    launch { media.observe(withPlayer).collectInto(IslandSourceKind.Media) }
                 }
                 if (IslandSourceKind.Charging in active) {
                     launch { battery.observe().collectInto(IslandSourceKind.Charging) }
@@ -82,45 +98,13 @@ class IslandController(
                     launch { alarms.observe().collectInto(IslandSourceKind.Alarm) }
                 }
                 if (IslandSourceKind.Notification in active) {
-                    launch { notifications.observe().collectInto(IslandSourceKind.Notification) }
+                    launch { notifications.observe().collect { latest -> model.update { it.acceptNotifications(latest) } } }
                 }
             }
         }
     }
 
     private suspend fun Flow<IslandEvent?>.collectInto(kind: IslandSourceKind) {
-        val queueEvents = { settingsSnapshot.queueEvents }
-        collect { event -> model.update { it.accept(kind, event, queueEvents()) } }
-    }
-
-    /** Keyed on the head's identity, so each event gets its full window and idle runs no timer. */
-    private suspend fun retireHeadWhenItsTimeIsUp() {
-        // Opening the panel stops the clock; closing starts a fresh one.
-        model.map { it.queue.firstOrNull()?.key to it.expanded }
-            .distinctUntilChanged()
-            .collectLatest { (key, expanded) ->
-                if (key == null) return@collectLatest
-
-                // An opened event never expires under the reader.
-                if (expanded) return@collectLatest
-
-                val head = model.value.queue.firstOrNull() ?: return@collectLatest
-                val window = windowFor(head, settingsSnapshot.compactSeconds * MILLIS_PER_SECOND)
-                    ?: return@collectLatest
-
-                delay(window)
-                model.update { it.dropHead() }
-            }
-    }
-
-    /** Snapshot, so reading settings is never a suspension point on the event path. */
-    private var settingsSnapshot: IslandSettings = IslandSettings()
-
-    init {
-        scope.launch { settings.collect { settingsSnapshot = it } }
-    }
-
-    private companion object {
-        const val MILLIS_PER_SECOND = 1_000L
+        collect { event -> model.update { it.accept(kind, event) } }
     }
 }

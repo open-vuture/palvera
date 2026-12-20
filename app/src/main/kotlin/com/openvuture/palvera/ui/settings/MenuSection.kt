@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +29,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.openvuture.palvera.R
+import com.openvuture.palvera.ui.components.BlockSwitch
 import com.openvuture.palvera.data.ButtonShape
 import com.openvuture.palvera.data.Favourites
 import com.openvuture.palvera.data.MenuGlyph
@@ -146,8 +146,9 @@ private fun EntriesGroup(context: SettingsContext) {
         ) { entry, handle ->
             OrderRow(icon = entry.function.icon(), title = stringResource(entry.function.labelRes), handle = { DragHandle(handle) }) {
                 // Settings cannot be hidden: without it there would be no way back in here.
-                if (entry.function != MenuFunction.Settings) Switch(
+                if (entry.function != MenuFunction.Settings) BlockSwitch(
                     checked = entry.enabled,
+                    label = stringResource(entry.function.labelRes),
                     onCheckedChange = { on ->
                         context.onMenu { menu ->
                             menu.copy(entries = menu.entries.map { if (it.function == entry.function) it.copy(enabled = on) else it })
@@ -200,7 +201,7 @@ private fun AppsGroup(context: SettingsContext, appearanceKey: Any) {
 }
 
 @Composable
-private fun OrderRow(
+internal fun OrderRow(
     icon: ImageVector?,
     title: String,
     handle: @Composable () -> Unit,
@@ -226,7 +227,7 @@ private fun OrderRow(
 
 /** An app's icon as the menu draws it, at the size of a row's picture; nothing while it loads. */
 @Composable
-private fun MenuAppIcon(componentKey: String, appearanceKey: Any) {
+internal fun MenuAppIcon(componentKey: String, appearanceKey: Any) {
     val bitmap = rememberAppIcon(componentKey, ROW_APP_ICON, appearanceKey)
     Box(modifier = Modifier.size(ROW_APP_ICON)) {
         bitmap?.let { Image(it.asImageBitmap(), contentDescription = null, modifier = Modifier.size(ROW_APP_ICON)) }

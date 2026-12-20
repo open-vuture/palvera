@@ -23,17 +23,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.openvuture.palvera.R
 import com.openvuture.palvera.data.WallpaperOrientation
 import com.openvuture.palvera.ui.components.LocalOverlayTurnAlpha
 import com.openvuture.palvera.ui.components.ReportSheetOpen
-import com.openvuture.palvera.ui.components.fadesOnTurn
 import com.openvuture.palvera.ui.components.SystemBarIconsOnVeil
+import com.openvuture.palvera.ui.components.fadesOnTurn
 import com.openvuture.palvera.ui.theme.Palvera
 import com.openvuture.palvera.ui.theme.SettingsMetrics
 
@@ -115,6 +120,16 @@ fun SettingsScreen(
                     return@Scaffold
                 }
 
+                if (section == SettingsSection.Transitions) {
+                    TransitionsPage(context, title, listState, Modifier.padding(padding))
+                    return@Scaffold
+                }
+
+                if (section == SettingsSection.DrawerOrder) {
+                    DrawerOrderPage(context, appearanceKey, Modifier.padding(padding))
+                    return@Scaffold
+                }
+
                 // Every gesture carries an app picker, which needs a screen of its own rather than a row.
                 if (section == SettingsSection.Gestures) {
                     GestureSettingsScreen(
@@ -140,27 +155,52 @@ fun SettingsScreen(
                     item { SettingsHero(title, logo = section == null, badge = section?.badgeRes?.let { stringResource(it) }, icon = section?.icon) }
                     when (section) {
                         null -> items(SettingsSection.entries.filter { it.inRoot }) { entry ->
+                            // The island off: its page would be nearly empty, so the tile explains it and turns it on instead.
+                            var explaining by rememberSaveable { mutableStateOf(false) }
+                            val islandOff = entry == SettingsSection.Island && !context.settings.island.enabled
                             SectionTile(
                                 title = stringResource(entry.titleRes),
                                 value = null,
                                 icon = entry.icon,
+                                experimental = entry.badgeRes != null,
+                                modifier = if (entry == SettingsSection.Island) {
+                                    val state = stringResource(if (islandOff) R.string.common_off else R.string.common_on)
+                                    Modifier.semantics { stateDescription = state }
+                                } else {
+                                    Modifier
+                                },
                                 onClick = {
-                                    if (entry == SettingsSection.System) context.onOpenSystemSettings() else onNavigate(entry)
+                                    when {
+                                        entry == SettingsSection.System -> context.onOpenSystemSettings()
+                                        islandOff -> explaining = true
+                                        else -> onNavigate(entry)
+                                    }
                                 },
                             )
+                            if (explaining) {
+                                FeaturePopout(
+                                    title = stringResource(R.string.island_show),
+                                    explanation = islandExplanation(context),
+                                    isOn = false,
+                                    onTurnOn = { context.enableIsland(true) },
+                                    onTurnOff = null,
+                                    onDismiss = { explaining = false },
+                                )
+                            }
                         }
 
                         SettingsSection.HomeScreen -> homeScreenSection(context)
                         SettingsSection.Menu -> menuSection(context, appearanceKey)
-                        SettingsSection.Wallpaper -> wallpaperSection(context, onOpenGallery = onNavigate)
+                        SettingsSection.Wallpaper -> wallpaperSection(context, onOpenPage = onNavigate)
+                        SettingsSection.Slideshow -> slideshowSection(context)
                         SettingsSection.Island -> islandSection(context)
                         SettingsSection.Appearance -> appearanceSection(context, appearanceKey)
-                        SettingsSection.Drawer -> drawerSection(context, appearanceKey)
+                        SettingsSection.Drawer -> drawerSection(context, appearanceKey, onOpenPage = onNavigate)
                         SettingsSection.Search -> searchSection(context)
                         SettingsSection.Gestures -> Unit
                         SettingsSection.System -> Unit
                         SettingsSection.About -> palveraSection(context)
-                        SettingsSection.PortraitGallery, SettingsSection.LandscapeGallery -> Unit
+                        SettingsSection.PortraitGallery, SettingsSection.LandscapeGallery, SettingsSection.Transitions, SettingsSection.DrawerOrder -> Unit
                     }
                 }
             }

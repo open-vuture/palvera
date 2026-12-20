@@ -3,11 +3,12 @@ package com.openvuture.palvera.ui.settings
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.res.stringResource
 import com.openvuture.palvera.R
+import com.openvuture.palvera.data.DrawerOrder
 import com.openvuture.palvera.data.DrawerSpacing
 import com.openvuture.palvera.ui.drawer.drawerColumnChoices
 import com.openvuture.palvera.ui.drawer.drawerColumnsHeldNow
 
-fun LazyListScope.drawerSection(context: SettingsContext, appearanceKey: Any) {
+fun LazyListScope.drawerSection(context: SettingsContext, appearanceKey: Any, onOpenPage: (SettingsSection) -> Unit) {
     item {
         val drawer = context.settings.drawer
         val choices = drawerColumnChoices()
@@ -43,6 +44,17 @@ fun LazyListScope.drawerSection(context: SettingsContext, appearanceKey: Any) {
                     context.onChange { it.copy(drawer = it.drawer.copy(showLabels = value)) }
                 },
             )
+            SegmentedChoice(
+                title = stringResource(R.string.drawer_order),
+                options = DrawerOrder.entries,
+                selected = drawer.order,
+                labelOf = { stringResource(it.labelRes) },
+                onSelect = { order -> context.onChange { it.copy(drawer = it.drawer.copy(order = order)) } },
+            )
+            // Arranging only means something while the drawer follows the arrangement.
+            if (drawer.order == DrawerOrder.Custom) {
+                NavigationRow(title = stringResource(R.string.drawer_arrange), onClick = { onOpenPage(SettingsSection.DrawerOrder) })
+            }
         }
     }
 

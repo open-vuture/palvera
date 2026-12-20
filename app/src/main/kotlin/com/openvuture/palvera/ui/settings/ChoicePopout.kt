@@ -150,8 +150,7 @@ fun <T> ChoicePopout(
                 itemsIndexed(options) { index, option ->
                     // One item per option, its caption inside it: a lazy item lays several children over each other.
                     Column {
-                        if (split != null && index == 0) GroupCaption(split.leadingTitle, first = true)
-                        if (split != null && index == split.leadingCount) GroupCaption(split.restTitle, first = false)
+                        split?.titlesAt?.get(index)?.let { GroupCaption(it, first = index == 0) }
                         OptionRow(
                             label = labelOf(option),
                             labelStyle = labelStyleOf?.invoke(option) ?: MaterialTheme.typography.bodyLarge,
@@ -170,18 +169,22 @@ fun <T> ChoicePopout(
 }
 
 /** Keeps the product's own picks from being buried in the list. */
-class OptionSplit(val leadingTitle: String, val leadingCount: Int, val restTitle: String)
+/** Captions over the options, by the index of the option each section starts at. */
+class OptionSplit(val titlesAt: Map<Int, String>) {
+    constructor(leadingTitle: String, leadingCount: Int, restTitle: String) : this(mapOf(0 to leadingTitle, leadingCount to restTitle))
+}
 
 @Composable
 private fun GroupCaption(title: String, first: Boolean) {
     Text(
         text = title,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // Clearly above the option names, in body ink: a small grey caption read as a hint, not a section.
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(
             start = Palvera.space.xs,
-            top = if (first) 0.dp else Palvera.space.md,
-            bottom = Palvera.space.xs,
+            top = if (first) 0.dp else Palvera.space.lg,
+            bottom = Palvera.space.sm,
         ),
     )
 }

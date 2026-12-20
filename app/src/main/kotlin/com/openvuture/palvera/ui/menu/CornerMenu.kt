@@ -74,6 +74,8 @@ import com.openvuture.palvera.ui.components.ReportSheetOpen
 import com.openvuture.palvera.ui.components.fadesOnTurn
 import com.openvuture.palvera.ui.home.revealFromBlur
 import com.openvuture.palvera.ui.components.AppIcon
+import com.openvuture.palvera.launcher.dotKeyOf
+import com.openvuture.palvera.ui.components.LocalNotifiedPackages
 import com.openvuture.palvera.ui.components.rememberAppIcon
 import com.openvuture.palvera.ui.home.HomeGesture
 import com.openvuture.palvera.ui.homeInsets
@@ -303,6 +305,7 @@ private fun MenuApp(
         onClick = onLaunch,
         onLongClick = onShowMenu,
         showLabel = false,
+        dot = Palvera.wallpaper.veilAccent.takeIf { dotKeyOf(componentKey) in LocalNotifiedPackages.current },
         modifier = modifier
             .size(MenuMetrics.appIcon)
             .semantics { contentDescription = label },

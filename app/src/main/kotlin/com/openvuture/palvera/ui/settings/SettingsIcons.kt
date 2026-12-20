@@ -20,6 +20,18 @@ internal object SettingsIcons {
         line("Changelog", "M15,2 H6 a2,2 0 0 0 -2,2 v16 a2,2 0 0 0 2,2 h12 a2,2 0 0 0 2,-2 V7 Z", "M14,2 v4 a2,2 0 0 0 2,2 h4",
             "M10,9 H8", "M16,13 H8", "M16,17 H8")
     }
+    /** Lucide's shopping-bag: the shop. */
+    val Shop by lazy { line("Shop", "M6,2 L3,6 v14 a2,2 0 0 0 2,2 h14 a2,2 0 0 0 2,-2 V6 l-3,-4 Z", "M3,6 h18", "M16,10 a4,4 0 0 1 -8,0") }
+    /** Lucide's github: the project's page there. */
+    val Github by lazy {
+        line("Github", "M15,22 v-4 a4.8,4.8 0 0 0 -1,-3.5 c3,0 6,-2 6,-5.5 c0.08,-1.25 -0.27,-2.48 -1,-3.5 c0.28,-1.15 0.28,-2.35 0,-3.5 c0,0 -1,0 -3,1.5 c-2.64,-0.5 -5.36,-0.5 -8,0 C6,2 5,2 5,2 c-0.3,1.15 -0.3,2.35 0,3.5 A5.4,5.4 0 0 0 4,9 c0,3.5 3,5.5 6,5.5 c-0.39,0.49 -0.68,1.05 -0.85,1.65 c-0.17,0.6 -0.22,1.23 -0.15,1.85 v4", "M9,18 c-4.51,2 -5,-2 -7,-2")
+    }
+    /** Lucide's layers: one picture coming in over another. */
+    val Transitions by lazy {
+        line("Transitions", "M12.83,2.18 a2,2 0 0 0 -1.66,0 L2.6,6.08 a1,1 0 0 0 0,1.83 l8.58,3.91 a2,2 0 0 0 1.66,0 l8.58,-3.9 a1,1 0 0 0 0,-1.83 Z", "M2,12 l9.17,4.17 a2,2 0 0 0 1.66,0 L22,12", "M2,17 l9.17,4.17 a2,2 0 0 0 1.66,0 L22,17")
+    }
+    /** Lucide's refresh-cw: do it again. */
+    val Retry by lazy { line("Retry", "M3,12 a9,9 0 0 1 9,-9 a9.75,9.75 0 0 1 6.74,2.74 L21,8", "M21,3 v5 h-5", "M21,12 a9,9 0 0 1 -9,9 a9.75,9.75 0 0 1 -6.74,-2.74 L3,16", "M8,16 H3 v5") }
     /** Lucide's x: closes a card. */
     val Close by lazy { line("Close", "M18,6 L6,18", "M6,6 L18,18") }
     /** A file going up into a tray: "bring your own" for the button's glyph. */
@@ -75,40 +87,22 @@ internal object SettingsIcons {
     val Ruler by lazy { line("Size", "M3,15 L15,3 l6,6 L9,21 Z", "M7,11 l2,2 M10,8 l2,2 M13,5 l2,2") }
     val Globe by lazy { line("Web", "M12,3 a9,9 0 1 0 0.01,0 Z", "M3,12 h18", "M12,3 c2.5,2.5 3.5,5.5 3.5,9 s-1,6.5 -3.5,9 c-2.5,-2.5 -3.5,-5.5 -3.5,-9 s1,-6.5 3.5,-9 Z") }
 
-    // One per reassignable gesture, drawn as the movement: an edge line is the screen's edge.
-    val SwipeUp by lazy { line("Swipe up", "M12,19 V5", "M7,10 L12,5 L17,10", "M7,21 h10") }
-    val SwipeDown by lazy { line("Swipe down", "M12,5 V19", "M7,14 L12,19 L17,14", "M7,3 h10") }
-    val EdgeLeft by lazy { line("Swipe in from the left", "M3,4 v16", "M7,12 h12", "M15,8 l4,4 l-4,4") }
-    val EdgeRight by lazy { line("Swipe in from the right", "M21,4 v16", "M17,12 H5", "M9,8 l-4,4 l4,4") }
-    val EdgeTwiceLeft by lazy { line("Swipe in twice from the left", "M3,4 v16", "M8,7 l5,5 l-5,5", "M14,7 l5,5 l-5,5") }
-    val EdgeTwiceRight by lazy { line("Swipe in twice from the right", "M21,4 v16", "M16,7 l-5,5 l5,5", "M10,7 l-5,5 l5,5") }
-    val DoubleTap by lazy { line("Double tap", "M12,9 a3,3 0 1 0 0.01,0 Z", "M12,4 a8,8 0 1 0 0.01,0 Z") }
-    val TripleTap by lazy {
-        line("Triple tap", "M12,10 a2,2 0 1 0 0.01,0 Z", "M12,6.5 a5.5,5.5 0 1 0 0.01,0 Z", "M12,3 a9,9 0 1 0 0.01,0 Z")
+    // Phone actions (Lucide's flashlight, sun, volume-2, bell-ring, skip-forward, skip-back, lock).
+    val Torch by lazy { line("Torch", "M18,6 c0,2 -2,2 -2,4 v10 a2,2 0 0 1 -2,2 h-4 a2,2 0 0 1 -2,-2 V10 c0,-2 -2,-2 -2,-4 V2 h12 Z", "M6,6 h12", "M12,12 v0.01") }
+    val Brightness by lazy {
+        line("Torch brightness", "M12,8 a4,4 0 1 0 0.01,0 Z", "M12,2 v2 M12,20 v2 M4.93,4.93 l1.41,1.41 M17.66,17.66 l1.41,1.41 M2,12 h2 M20,12 h2 M6.34,17.66 l-1.41,1.41 M19.07,4.93 l-1.41,1.41")
     }
-    val CameraTap by lazy {
-        line("Tap the camera", "M7,2 h10 a2,2 0 0 1 2,2 v16 a2,2 0 0 1 -2,2 H7 a2,2 0 0 1 -2,-2 V4 a2,2 0 0 1 2,-2 Z", "M12,5 a1.2,1.2 0 1 0 0.01,0 Z")
+    val Volume by lazy {
+        line("Volume", "M11,4.7 a0.7,0.7 0 0 0 -1.2,-0.5 L6.4,7.6 A1.4,1.4 0 0 1 5.4,8 H3 a1,1 0 0 0 -1,1 v6 a1,1 0 0 0 1,1 h2.4 a1.4,1.4 0 0 1 1,0.4 l3.4,3.4 A0.7,0.7 0 0 0 11,19.3 Z", "M16,9 a5,5 0 0 1 0,6", "M19.4,18.4 a9,9 0 0 0 0,-12.8")
     }
-    // The menu button's gestures: the button as a small rounded square, the movement around it.
-    val ButtonDoubleTap by lazy {
-        line("Double tap the menu button", "M10,9 h4 a1,1 0 0 1 1,1 v4 a1,1 0 0 1 -1,1 h-4 a1,1 0 0 1 -1,-1 v-4 a1,1 0 0 1 1,-1 Z", "M7,4 h10 a3,3 0 0 1 3,3 v10 a3,3 0 0 1 -3,3 H7 a3,3 0 0 1 -3,-3 V7 a3,3 0 0 1 3,-3 Z")
+    val Ringer by lazy {
+        line("Ring or vibrate", "M10.3,21 a2,2 0 0 0 3.4,0", "M22,8 c0,-2.3 -0.8,-4.3 -2,-6", "M4,2 C2.8,3.7 2,5.7 2,8", "M3.3,15.3 A1,1 0 0 0 4,17 h16 a1,1 0 0 0 0.7,-1.7 C19.4,14 18,12.5 18,8 A6,6 0 0 0 6,8 c0,4.5 -1.4,6 -2.7,7.3 Z")
     }
-    val ButtonTripleTap by lazy {
-        line(
-            "Triple tap the menu button",
-            "M10,9 h4 a1,1 0 0 1 1,1 v4 a1,1 0 0 1 -1,1 h-4 a1,1 0 0 1 -1,-1 v-4 a1,1 0 0 1 1,-1 Z",
-            "M8,6 h8 a2,2 0 0 1 2,2 v8 a2,2 0 0 1 -2,2 H8 a2,2 0 0 1 -2,-2 V8 a2,2 0 0 1 2,-2 Z",
-            "M6,3 h12 a3,3 0 0 1 3,3 v12 a3,3 0 0 1 -3,3 H6 a3,3 0 0 1 -3,-3 V6 a3,3 0 0 1 3,-3 Z",
-        )
-    }
-    /** Three quarters of a dial around the button: held for a while. */
-    val ButtonHold by lazy { line("Hold the menu button", "M10,9 h4 a1,1 0 0 1 1,1 v4 a1,1 0 0 1 -1,1 h-4 a1,1 0 0 1 -1,-1 v-4 a1,1 0 0 1 1,-1 Z", "M12,3 a9,9 0 1 1 -9,9") }
-    val ButtonSwipeVertical by lazy {
-        line("Swipe the menu button up or down", "M10,9 h4 a1,1 0 0 1 1,1 v4 a1,1 0 0 1 -1,1 h-4 a1,1 0 0 1 -1,-1 v-4 a1,1 0 0 1 1,-1 Z", "M12,7 V2 M9.5,4.5 L12,2 L14.5,4.5", "M12,17 v5 M9.5,19.5 L12,22 L14.5,19.5")
-    }
-    val ButtonSwipeHorizontal by lazy {
-        line("Swipe the menu button sideways", "M10,9 h4 a1,1 0 0 1 1,1 v4 a1,1 0 0 1 -1,1 h-4 a1,1 0 0 1 -1,-1 v-4 a1,1 0 0 1 1,-1 Z", "M7,12 H2 M4.5,9.5 L2,12 L4.5,14.5", "M17,12 h5 M19.5,9.5 L22,12 L19.5,14.5")
-    }
+    val PlayPause by lazy { line("Play or pause", "M4,5 L11,12 L4,19 Z", "M15,5 v14", "M20,5 v14") }
+    val NextTrack by lazy { line("Next track", "M5,4 L15,12 L5,20 Z", "M19,5 v14") }
+    val PreviousTrack by lazy { line("Previous track", "M19,20 L9,12 L19,4 Z", "M5,19 V5") }
+    val Lock by lazy { line("Lock", "M5,11 h14 a2,2 0 0 1 2,2 v7 a2,2 0 0 1 -2,2 H5 a2,2 0 0 1 -2,-2 v-7 a2,2 0 0 1 2,-2 Z", "M7,11 V7 a5,5 0 0 1 10,0 v4") }
+
     /** Six dots: the handle a row is dragged by. */
     val Grip by lazy {
         line("Drag", "M9,6 h0.01 M15,6 h0.01 M9,12 h0.01 M15,12 h0.01 M9,18 h0.01 M15,18 h0.01")
@@ -118,6 +112,12 @@ internal object SettingsIcons {
     val Reset by lazy { line("Reset", "M4,12 a8,8 0 1 0 2.4,-5.7", "M4,4 v4.5 h4.5") }
     val Heart by lazy {
         line("Support", "M12,20 C5,15.5 3,12 3,9 a4.5,4.5 0 0 1 9,-2 a4.5,4.5 0 0 1 9,2 c0,3 -2,6.5 -9,11 Z")
+    }
+    val Shuffle by lazy {
+        line("Random wallpaper", "M18,14 l4,4 l-4,4", "M18,2 l4,4 l-4,4", "M2,18 h1.973 a4,4 0 0 0 3.3,-1.7 l5.454,-8.6 a4,4 0 0 1 3.3,-1.7 H22", "M2,6 h1.972 a4,4 0 0 1 3.6,2.2", "M22,18 h-6.041 a4,4 0 0 1 -3.3,-1.8 l-0.359,-0.45")
+    }
+    val Experimental by lazy {
+        line("Experimental", "M14,2 v6 a2,2 0 0 0 0.245,0.96 l5.51,10.08 A2,2 0 0 1 18,22 H6 a2,2 0 0 1 -1.755,-2.96 l5.51,-10.08 A2,2 0 0 0 10,8 V2", "M6.453,15 h11.094", "M8.5,2 h7")
     }
     val Layers by lazy { line("Icons", "M12,3 l9,5 l-9,5 l-9,-5 Z", "M3,13 l9,5 l9,-5") }
 }

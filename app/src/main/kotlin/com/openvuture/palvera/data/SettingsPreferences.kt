@@ -49,6 +49,7 @@ private fun Preferences.readAppearance() = Appearance(
     theme = enumOr(this[THEME_MODE], defaults.appearance.theme),
     themedIcons = this[THEMED_ICONS] ?: defaults.appearance.themedIcons,
     tintUnthemedIcons = this[TINT_UNTHEMED] ?: defaults.appearance.tintUnthemedIcons,
+    notificationDots = this[NOTIFICATION_DOTS] ?: defaults.appearance.notificationDots,
     // Never written means the default pack; written empty means the user chose each app's own icon.
     iconPack = (this[ICON_PACK] ?: defaults.appearance.iconPack)?.ifEmpty { null },
     iconShape = enumOr(this[ICON_OUTLINE], defaults.appearance.iconShape),
@@ -64,6 +65,7 @@ private fun MutablePreferences.writeAppearance(appearance: Appearance) {
     this[THEME_MODE] = appearance.theme.name
     this[THEMED_ICONS] = appearance.themedIcons
     this[TINT_UNTHEMED] = appearance.tintUnthemedIcons
+    this[NOTIFICATION_DOTS] = appearance.notificationDots
     this[ICON_PACK] = appearance.iconPack.orEmpty()
     this[ICON_OUTLINE] = appearance.iconShape.name
     this[ICON_STYLE] = appearance.iconStyle.name
@@ -128,11 +130,12 @@ private fun Preferences.readWallpaper(): WallpaperSettings {
         interval = enumOr(this[WALLPAPER_INTERVAL], defaults.wallpaper.interval),
         shuffle = this[WALLPAPER_SHUFFLE] ?: defaults.wallpaper.shuffle,
         includeLive = this[WALLPAPER_INCLUDE_LIVE] ?: defaults.wallpaper.includeLive,
+        newOnTurn = this[WALLPAPER_NEW_ON_TURN] ?: defaults.wallpaper.newOnTurn,
+        shownPortrait = this[WALLPAPER_SHOWN_PORTRAIT] ?: defaults.wallpaper.shownPortrait,
+        shownLandscape = this[WALLPAPER_SHOWN_LANDSCAPE] ?: defaults.wallpaper.shownLandscape,
         lastChangedAt = this[WALLPAPER_LAST_CHANGED] ?: defaults.wallpaper.lastChangedAt,
         depthEffect = this[WALLPAPER_DEPTH] ?: defaults.wallpaper.depthEffect,
-        outline = this[WALLPAPER_OUTLINE] ?: defaults.wallpaper.outline,
-        outlineStyle = enumOr(this[WALLPAPER_OUTLINE_STYLE], defaults.wallpaper.outlineStyle),
-        outlineReveal = enumOr(this[WALLPAPER_OUTLINE_REVEAL], defaults.wallpaper.outlineReveal),
+        transitions = readTransitions(),
         turnSensitivity = enumOr(this[WALLPAPER_TURN_SENSITIVITY], defaults.wallpaper.turnSensitivity),
         homeWallpaperId = this[WALLPAPER_HOME_ID] ?: defaults.wallpaper.homeWallpaperId,
         // Older builds did not record it; the current picture is the best guess for them.
@@ -150,14 +153,48 @@ private fun MutablePreferences.writeWallpaper(wallpaper: WallpaperSettings) {
     this[WALLPAPER_INTERVAL] = wallpaper.interval.name
     this[WALLPAPER_SHUFFLE] = wallpaper.shuffle
     this[WALLPAPER_INCLUDE_LIVE] = wallpaper.includeLive
+    this[WALLPAPER_NEW_ON_TURN] = wallpaper.newOnTurn
+    this[WALLPAPER_SHOWN_PORTRAIT] = wallpaper.shownPortrait
+    this[WALLPAPER_SHOWN_LANDSCAPE] = wallpaper.shownLandscape
     this[WALLPAPER_LAST_CHANGED] = wallpaper.lastChangedAt
     this[WALLPAPER_DEPTH] = wallpaper.depthEffect
-    this[WALLPAPER_OUTLINE] = wallpaper.outline
-    this[WALLPAPER_OUTLINE_STYLE] = wallpaper.outlineStyle.name
-    this[WALLPAPER_OUTLINE_REVEAL] = wallpaper.outlineReveal.name
+    remove(LEGACY_WALLPAPER_OUTLINE)
+    writeTransitions(wallpaper.transitions)
     this[WALLPAPER_TURN_SENSITIVITY] = wallpaper.turnSensitivity.name
     this[WALLPAPER_HOME_ID] = wallpaper.homeWallpaperId
     this[WALLPAPER_HOME_ENTRY] = wallpaper.homeEntryId.orEmpty()
+}
+
+private fun Preferences.readTransitions(): TransitionChoice {
+    val stored = this[WALLPAPER_FX_OFF]?.mapNotNull { name -> TransitionEffect.entries.firstOrNull { it.name == name } }?.toSet()
+    return TransitionChoice(
+        effectsOff = (stored ?: (defaults.wallpaper.transitions.effectsOff + legacyOutlineOff())) + outlineSwitchedOff(),
+        speed = enumOr(this[WALLPAPER_TRANSITION_SPEED], defaults.wallpaper.transitions.speed),
+    )
+}
+
+/** An outline switched off on its own stays off now that the depth effect carries it. */
+private fun Preferences.outlineSwitchedOff(): Set<TransitionEffect> =
+    if (this[LEGACY_WALLPAPER_OUTLINE] == false) {
+        TransitionKind.entries.filter { it.needsOutline }.flatMap { TransitionEffect.of(it) }.toSet()
+    } else {
+        emptySet()
+    }
+
+/** Up to 0.6.1 one subject style and one background could be chosen: everything else of its group is off. */
+private fun Preferences.legacyOutlineOff(): Set<TransitionEffect> {
+    fun othersThan(stored: String?, group: TransitionGroup): List<TransitionEffect> {
+        val chosen = TransitionEffect.of(TransitionKind.Depth, group).firstOrNull { it.name == stored } ?: return emptyList()
+        return TransitionEffect.of(TransitionKind.Depth, group) - chosen
+    }
+    return (othersThan(this[LEGACY_OUTLINE_STYLE], TransitionGroup.Subject) + othersThan(this[LEGACY_OUTLINE_REVEAL], TransitionGroup.Background)).toSet()
+}
+
+private fun MutablePreferences.writeTransitions(transitions: TransitionChoice) {
+    this[WALLPAPER_FX_OFF] = transitions.effectsOff.map { it.name }.toSet()
+    this[WALLPAPER_TRANSITION_SPEED] = transitions.speed.name
+    remove(LEGACY_OUTLINE_STYLE)
+    remove(LEGACY_OUTLINE_REVEAL)
 }
 
 private fun Preferences.readDrawer() = DrawerSettings(
@@ -169,6 +206,8 @@ private fun Preferences.readDrawer() = DrawerSettings(
     spacing = this[DRAWER_SPACING]?.let { name -> DrawerSpacing.entries.firstOrNull { it.name == name } }
         ?: this[LEGACY_DRAWER_ICON_SPACING]?.let(::spacingForLegacyFactor)
         ?: defaults.drawer.spacing,
+    order = enumOr(this[DRAWER_ORDER], defaults.drawer.order),
+    customOrder = Favourites.decode(this[DRAWER_CUSTOM_ORDER]),
 )
 
 /** The old size slider was a multiplier on a 72dp cell, five of which fill a phone. */
@@ -190,6 +229,8 @@ private fun MutablePreferences.writeDrawer(drawer: DrawerSettings) {
     this[DRAWER_LABELS] = drawer.showLabels
     this[DRAWER_COLUMNS] = drawer.columns
     this[DRAWER_SPACING] = drawer.spacing.name
+    this[DRAWER_ORDER] = drawer.order.name
+    this[DRAWER_CUSTOM_ORDER] = Favourites.encode(drawer.customOrder)
     // The sliders' values are read once, as the start of the presets, and then dropped.
     remove(LEGACY_DRAWER_ICON_SCALE)
     remove(LEGACY_DRAWER_BLUR)
@@ -227,6 +268,14 @@ private fun Preferences.readGestures() = GestureSettings(
     buttonHold = GestureBinding.decode(this[BUTTON_HOLD], GestureBinding()),
     buttonSwipeVertical = GestureBinding.decode(this[BUTTON_SWIPE_VERTICAL], GestureBinding()),
     buttonSwipeHorizontal = GestureBinding.decode(this[BUTTON_SWIPE_HORIZONTAL], GestureBinding()),
+    doubleTapDragUp = GestureBinding.decode(this[DOUBLE_TAP_DRAG_UP], GestureBinding()),
+    doubleTapDragDown = GestureBinding.decode(this[DOUBLE_TAP_DRAG_DOWN], GestureBinding()),
+    doubleTapDragLeft = GestureBinding.decode(this[DOUBLE_TAP_DRAG_LEFT], GestureBinding()),
+    doubleTapDragRight = GestureBinding.decode(this[DOUBLE_TAP_DRAG_RIGHT], GestureBinding()),
+    cornerTopLeft = GestureBinding.decode(this[CORNER_TOP_LEFT], GestureBinding()),
+    cornerTopRight = GestureBinding.decode(this[CORNER_TOP_RIGHT], GestureBinding()),
+    cornerBottomLeft = GestureBinding.decode(this[CORNER_BOTTOM_LEFT], GestureBinding()),
+    cornerBottomRight = GestureBinding.decode(this[CORNER_BOTTOM_RIGHT], GestureBinding()),
 )
 
 private fun MutablePreferences.writeGestures(gestures: GestureSettings) {
@@ -244,6 +293,14 @@ private fun MutablePreferences.writeGestures(gestures: GestureSettings) {
     this[BUTTON_HOLD] = gestures.buttonHold.encode()
     this[BUTTON_SWIPE_VERTICAL] = gestures.buttonSwipeVertical.encode()
     this[BUTTON_SWIPE_HORIZONTAL] = gestures.buttonSwipeHorizontal.encode()
+    this[DOUBLE_TAP_DRAG_UP] = gestures.doubleTapDragUp.encode()
+    this[DOUBLE_TAP_DRAG_DOWN] = gestures.doubleTapDragDown.encode()
+    this[DOUBLE_TAP_DRAG_LEFT] = gestures.doubleTapDragLeft.encode()
+    this[DOUBLE_TAP_DRAG_RIGHT] = gestures.doubleTapDragRight.encode()
+    this[CORNER_TOP_LEFT] = gestures.cornerTopLeft.encode()
+    this[CORNER_TOP_RIGHT] = gestures.cornerTopRight.encode()
+    this[CORNER_BOTTOM_LEFT] = gestures.cornerBottomLeft.encode()
+    this[CORNER_BOTTOM_RIGHT] = gestures.cornerBottomRight.encode()
 }
 
 private fun Preferences.readIsland() = IslandSettings(
@@ -254,10 +311,7 @@ private fun Preferences.readIsland() = IslandSettings(
     showAlarms = this[ISLAND_ALARMS] ?: defaults.island.showAlarms,
     showNotifications = this[ISLAND_NOTIFICATIONS] ?: defaults.island.showNotifications,
     onLockScreen = this[ISLAND_LOCK_SCREEN] ?: defaults.island.onLockScreen,
-    queueEvents = this[ISLAND_QUEUE] ?: defaults.island.queueEvents,
     hideInLandscape = this[ISLAND_HIDE_LANDSCAPE] ?: defaults.island.hideInLandscape,
-    compactSeconds = (this[ISLAND_COMPACT_SECONDS] ?: defaults.island.compactSeconds)
-        .coerceIn(IslandSettings.MIN_COMPACT_SECONDS, IslandSettings.MAX_COMPACT_SECONDS),
     // Zero means "derive it", so it is let through rather than clamped into the range.
     widthDp = clampOrAutomatic(this[ISLAND_WIDTH], IslandSettings.WIDTH_RANGE),
     heightDp = clampOrAutomatic(this[ISLAND_HEIGHT], IslandSettings.HEIGHT_RANGE),
@@ -279,11 +333,12 @@ private fun MutablePreferences.writeIsland(island: IslandSettings) {
     this[ISLAND_ALARMS] = island.showAlarms
     this[ISLAND_NOTIFICATIONS] = island.showNotifications
     this[ISLAND_LOCK_SCREEN] = island.onLockScreen
-    this[ISLAND_QUEUE] = island.queueEvents
     // A switch that never did anything: Android restarts an accessibility service itself.
     remove(LEGACY_ISLAND_START_AT_BOOT)
+    // The island has pages now; nothing queues or times out.
+    remove(LEGACY_ISLAND_QUEUE)
+    remove(LEGACY_ISLAND_COMPACT_SECONDS)
     this[ISLAND_HIDE_LANDSCAPE] = island.hideInLandscape
-    this[ISLAND_COMPACT_SECONDS] = island.compactSeconds
     this[ISLAND_WIDTH] = island.widthDp
     this[ISLAND_HEIGHT] = island.heightDp
     this[ISLAND_OFFSET_X] = island.offsetXDp
@@ -300,6 +355,7 @@ private val WALLPAPER_STRENGTH = stringPreferencesKey("wallpaper_colour_strength
 private const val OPAQUE_ALPHA = 0xFF000000.toInt()
 private val THEME_MODE = stringPreferencesKey("theme_mode")
 private val THEMED_ICONS = booleanPreferencesKey("themed_icons")
+private val NOTIFICATION_DOTS = booleanPreferencesKey("notification_dots")
 private val ICON_STYLE = stringPreferencesKey("icon_style")
 private val TINT_UNTHEMED = booleanPreferencesKey("tint_unthemed_icons")
 /** No longer read or written; [migrateSettings] removes what an older build stored. */
@@ -342,12 +398,17 @@ private val WALLPAPER_TRIGGER = stringPreferencesKey("wallpaper_trigger")
 private val WALLPAPER_INTERVAL = stringPreferencesKey("wallpaper_interval")
 private val WALLPAPER_SHUFFLE = booleanPreferencesKey("wallpaper_shuffle")
 private val WALLPAPER_INCLUDE_LIVE = booleanPreferencesKey("wallpaper_include_live")
+private val WALLPAPER_NEW_ON_TURN = booleanPreferencesKey("wallpaper_new_on_turn")
+private val WALLPAPER_SHOWN_PORTRAIT = stringSetPreferencesKey("wallpaper_shown_portrait")
+private val WALLPAPER_SHOWN_LANDSCAPE = stringSetPreferencesKey("wallpaper_shown_landscape")
 private val WALLPAPER_LANDSCAPE = stringPreferencesKey("wallpaper_landscape")
 private val WALLPAPER_LAST_CHANGED = longPreferencesKey("wallpaper_last_changed")
 private val WALLPAPER_DEPTH = booleanPreferencesKey("wallpaper_depth_effect")
-private val WALLPAPER_OUTLINE = booleanPreferencesKey("wallpaper_outline")
-private val WALLPAPER_OUTLINE_STYLE = stringPreferencesKey("wallpaper_outline_style")
-private val WALLPAPER_OUTLINE_REVEAL = stringPreferencesKey("wallpaper_outline_reveal")
+private val LEGACY_WALLPAPER_OUTLINE = booleanPreferencesKey("wallpaper_outline")
+private val LEGACY_OUTLINE_STYLE = stringPreferencesKey("wallpaper_outline_style")
+private val LEGACY_OUTLINE_REVEAL = stringPreferencesKey("wallpaper_outline_reveal")
+private val WALLPAPER_FX_OFF = stringSetPreferencesKey("wallpaper_fx_off")
+private val WALLPAPER_TRANSITION_SPEED = stringPreferencesKey("wallpaper_transition_speed")
 private val WALLPAPER_TURN_SENSITIVITY = stringPreferencesKey("wallpaper_turn_sensitivity")
 private val WALLPAPER_HOME_ID = intPreferencesKey("wallpaper_home_id")
 private val WALLPAPER_HOME_ENTRY = stringPreferencesKey("wallpaper_home_entry")
@@ -357,6 +418,8 @@ private val DRAWER_FOCUS_SEARCH = booleanPreferencesKey("drawer_focus_search_on_
 private val DRAWER_LABELS = booleanPreferencesKey("drawer_labels")
 private val DRAWER_COLUMNS = intPreferencesKey("drawer_columns")
 private val DRAWER_SPACING = stringPreferencesKey("drawer_spacing")
+private val DRAWER_ORDER = stringPreferencesKey("drawer_order")
+private val DRAWER_CUSTOM_ORDER = stringPreferencesKey("drawer_custom_order")
 private val LEGACY_DRAWER_ICON_SCALE = floatPreferencesKey("drawer_icon_scale")
 private val LEGACY_DRAWER_BLUR = booleanPreferencesKey("drawer_blur")
 private val LEGACY_DRAWER_ICON_SPACING = floatPreferencesKey("drawer_icon_spacing")
@@ -376,6 +439,14 @@ private val EDGE_DOUBLE_SWIPE_RIGHT = stringPreferencesKey("gesture_edge_double_
 private val DOUBLE_TAP = stringPreferencesKey("gesture_double_tap")
 private val TRIPLE_TAP = stringPreferencesKey("gesture_triple_tap")
 private val CUTOUT_TAP = stringPreferencesKey("gesture_cutout_tap")
+private val DOUBLE_TAP_DRAG_UP = stringPreferencesKey("gesture_double_tap_drag_up")
+private val DOUBLE_TAP_DRAG_DOWN = stringPreferencesKey("gesture_double_tap_drag_down")
+private val DOUBLE_TAP_DRAG_LEFT = stringPreferencesKey("gesture_double_tap_drag_left")
+private val DOUBLE_TAP_DRAG_RIGHT = stringPreferencesKey("gesture_double_tap_drag_right")
+private val CORNER_TOP_LEFT = stringPreferencesKey("gesture_corner_top_left")
+private val CORNER_TOP_RIGHT = stringPreferencesKey("gesture_corner_top_right")
+private val CORNER_BOTTOM_LEFT = stringPreferencesKey("gesture_corner_bottom_left")
+private val CORNER_BOTTOM_RIGHT = stringPreferencesKey("gesture_corner_bottom_right")
 private val BUTTON_DOUBLE_TAP = stringPreferencesKey("gesture_button_double_tap")
 private val BUTTON_TRIPLE_TAP = stringPreferencesKey("gesture_button_triple_tap")
 private val BUTTON_HOLD = stringPreferencesKey("gesture_button_hold")
@@ -388,10 +459,10 @@ private val ISLAND_CHARGING = booleanPreferencesKey("island_charging")
 private val ISLAND_ALARMS = booleanPreferencesKey("island_alarms")
 private val ISLAND_NOTIFICATIONS = booleanPreferencesKey("island_notifications")
 private val ISLAND_LOCK_SCREEN = booleanPreferencesKey("island_lock_screen")
-private val ISLAND_QUEUE = booleanPreferencesKey("island_queue")
+private val LEGACY_ISLAND_QUEUE = booleanPreferencesKey("island_queue")
 private val LEGACY_ISLAND_START_AT_BOOT = booleanPreferencesKey("island_start_at_boot")
 private val ISLAND_HIDE_LANDSCAPE = booleanPreferencesKey("island_hide_landscape")
-private val ISLAND_COMPACT_SECONDS = intPreferencesKey("island_compact_seconds")
+private val LEGACY_ISLAND_COMPACT_SECONDS = intPreferencesKey("island_compact_seconds")
 private val ISLAND_WIDTH = intPreferencesKey("island_width_dp")
 private val ISLAND_HEIGHT = intPreferencesKey("island_height_dp")
 private val ISLAND_OFFSET_X = intPreferencesKey("island_offset_x_dp")

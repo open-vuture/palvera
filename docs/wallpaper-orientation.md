@@ -42,6 +42,27 @@ written bitmap cannot be taken back). The live wallpaper fits the other orientat
 The depth effect is off while a picture of the other orientation is up: its cutout belongs to
 the other shape.
 
+## New picture when turned
+
+A slideshow switch (`WallpaperSettings.newOnTurn`, Settings > Wallpaper > Slideshow, alongside At
+home or Timer). Right after every turn (`WallpaperController.onOrientationChanged` ->
+`WallpaperRotation.pickForNextTurn`) the side the screen is *not* on gets a random picture from
+its slideshow, never its current one and regardless of Shuffle (`pickedForNextTurn`). Random
+means rounds, shared with Shuffle: every picture of a side comes up once before any repeats
+(`shownPortrait` / `shownLandscape`), then the round starts over, never with the picture just up.
+The pool is the side's own library in Palvera, stills and, with Include videos and Palvera's live
+wallpaper, videos; each side draws from its own. It is only
+recorded, not written, so the next turn already crosses to it: the live wallpaper reloads its turn
+stills when that pair changes (`PalveraWallpaperService`), and without the live wallpaper the turn
+writes it like any choice. The first turn after switching it on, and the first after a process
+start, still shows the old choice: the first call only notes the orientation, since `onStart` calls
+it on every visit home. Picked once per orientation change (`pickedAfter`): a static write
+relaunches the activity, which reports the same turn again. Nothing is picked when either side has
+no choice of its own (the arrived side shows the other's picture, which must not change under the
+eye; a side without a choice is left to the wall as it is), and
+`lastChangedAt` is left alone so the timer keeps its pace. The lock screen is not rewritten by a
+turn; it takes the natural orientation's new choice at the next regular slideshow change.
+
 ## The live wallpaper
 
 `launcher/live/PalveraWallpaperService` is an ordinary `WallpaperService` the user picks once in
@@ -58,6 +79,12 @@ return home. The system's colours come from the entry's still (`onComputeColors`
 
 The depth effect skips videos; landscape pictures are cut out at the landscape canvas
 (`WallpaperSetter.canvasFor`).
+
+Memory: every fit reads the stored picture only as large as its crop needs at the entry's zoom,
+plus a quarter so it still scales down (`WallpaperLibrary.loadFor`, `neededSourceEdge`), not at a
+fixed twice the screen. The two turn pictures are screen-sized textures, so they leave the GPU
+once the home screen has been hidden for 30 seconds and are loaded again when it shows
+(`TURN_PICTURES_IDLE_MS`); until that load is done, about a second, the picture does not turn.
 
 ## Turning with the hand
 

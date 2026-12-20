@@ -3,12 +3,15 @@ package com.openvuture.palvera.ui.onboarding
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 
-/** What the update note does: close it, or open the changelog or support page; then the network note, if needed. */
+/** The update note, then the support note, then the network note if needed. */
 class UpdateNoteActions(
     val versionName: String,
     val onClose: () -> Unit,
     val onWhatsNew: () -> Unit,
+    val onGithub: () -> Unit,
+    val onSupportClose: () -> Unit,
     val onSupport: () -> Unit,
+    val onShop: () -> Unit,
     val onNetworkNotNow: () -> Unit,
     val onNetworkSettings: () -> Unit,
 )
@@ -30,7 +33,8 @@ fun FirstStartLayer(
         FirstStartScreen.None -> Unit
         is FirstStartScreen.Setup -> FirstStartSetup(screen, setup)
         is FirstStartScreen.Tour -> FirstStartTour(screen.step, scene, tour)
-        FirstStartScreen.UpdateNote -> UpdateNote(update.versionName, update.onClose, update.onWhatsNew, update.onSupport)
+        FirstStartScreen.UpdateNote -> UpdateNote(update.versionName, update.onClose, update.onWhatsNew, update.onGithub)
+        FirstStartScreen.SupportNote -> SupportNote(update.onSupportClose, update.onSupport, update.onShop)
         FirstStartScreen.NetworkNote -> NetworkNote(update.onNetworkNotNow, update.onNetworkSettings)
     }
 }

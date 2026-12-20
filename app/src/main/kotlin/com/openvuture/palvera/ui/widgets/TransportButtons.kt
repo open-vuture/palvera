@@ -1,6 +1,7 @@
 package com.openvuture.palvera.ui.widgets
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -9,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -40,15 +42,20 @@ fun TransportControls(
     onPrevious: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
+    /** A filled block behind each glyph (the island); null draws bare glyphs with a halo for a wallpaper. */
+    plate: Color? = null,
+    /** Play and pause on their own fill and ink (the island's accent); null keeps the side keys' look. */
+    mainPlate: Color? = null,
+    mainTint: Color = tint,
 ) {
-    TransportButton(stringResource(R.string.widget_media_previous), tint, size, canSkipPrevious, onPrevious) { colour ->
+    TransportButton(stringResource(R.string.widget_media_previous), tint, size, canSkipPrevious, onPrevious, plate) { colour ->
         drawBar(colour, atStart = true)
         drawTriangle(colour, pointingRight = false, inset = BAR_WIDTH + BAR_GAP)
     }
-    TransportButton(stringResource(R.string.widget_media_play_pause), tint, size, true, onPlayPause) { colour ->
+    TransportButton(stringResource(R.string.widget_media_play_pause), mainTint, size, true, onPlayPause, mainPlate ?: plate) { colour ->
         if (isPlaying) drawPause(colour) else drawTriangle(colour, pointingRight = true)
     }
-    TransportButton(stringResource(R.string.widget_media_next), tint, size, canSkipNext, onNext) { colour ->
+    TransportButton(stringResource(R.string.widget_media_next), tint, size, canSkipNext, onNext, plate) { colour ->
         drawTriangle(colour, pointingRight = true, trailing = BAR_WIDTH + BAR_GAP)
         drawBar(colour, atStart = false)
     }
@@ -62,25 +69,38 @@ private fun TransportButton(
     size: Dp,
     enabled: Boolean,
     onClick: () -> Unit,
+    plate: Color?,
     glyph: DrawScope.(Color) -> Unit,
 ) {
-    // Dimmed, not erased: at Material's disabled alpha the control looks broken.
-    val colour = if (enabled) tint else tint.copy(alpha = UNAVAILABLE_ALPHA)
+    // Drawn opaque and dimmed as one layer: a see-through fill under its rounding stroke showed a second line.
+    val glyphAlpha = if (enabled) 1f else UNAVAILABLE_ALPHA
 
     // A path has no text shadow, so the halo is the glyph stroked wide in the scrim colour.
-    val halo = Palvera.wallpaper.scrim.copy(alpha = HALO_ALPHA)
+    val halo = if (plate == null) Palvera.wallpaper.scrim.copy(alpha = HALO_ALPHA) else Color.Transparent
 
+    // On a plate the plate is the whole touch area: one flat shape, so a press never shows a second edge round it.
+    val shape = if (plate != null) MaterialTheme.shapes.small else MaterialTheme.shapes.extraSmall
+    val fill = when {
+        plate == null -> Color.Transparent
+        enabled -> plate
+        else -> plate.copy(alpha = UNAVAILABLE_ALPHA)
+    }
     Box(
         modifier = Modifier
             .size(maxOf(size, GridMetrics.minimumTouchTarget))
-            .clip(MaterialTheme.shapes.extraSmall)
+            .clip(shape)
+            .background(fill)
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.size(size * GLYPH_SHARE)) {
-            withHalo(halo) { glyph(it) }
-            glyph(colour)
+        Canvas(
+            modifier = Modifier
+                .size(size * if (plate != null) PLATED_GLYPH_SHARE else GLYPH_SHARE)
+                .graphicsLayer { alpha = glyphAlpha },
+        ) {
+            if (plate == null) withHalo(halo) { glyph(it) }
+            glyph(tint)
         }
     }
 }
@@ -172,6 +192,9 @@ private fun DrawScope.drawPause(colour: Color) {
 
 /** How much of its button a glyph fills. The rest is the touch target around it. */
 private const val GLYPH_SHARE = 0.62f
+
+/** On a plate the glyph leaves the plate's edge around it. */
+private const val PLATED_GLYPH_SHARE = 0.42f
 
 /** The halo the drawn glyphs get, standing in for the shadow the text styles carry. */
 private const val HALO_ALPHA = 0.7f

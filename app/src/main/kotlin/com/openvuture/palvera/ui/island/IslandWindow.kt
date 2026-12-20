@@ -5,48 +5,41 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.util.Log
 import android.view.Gravity
-import android.view.MotionEvent
-import android.widget.FrameLayout
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 
-/** Sized to the capsule, never the screen: a window eats every touch inside its bounds. */
+/** Sized to the capsule, and to the screen only while opened: a window eats every touch inside its bounds. */
 class IslandWindow(private val context: Context) {
 
     private val windowManager =
         context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
 
     private var owners: IslandOwners? = null
-    private var view: IslandRoot? = null
+    private var view: ComposeView? = null
     private var params: WindowManager.LayoutParams? = null
-
-    /** Called when a touch lands outside the capsule, which is how an opened panel closes. */
-    var onOutsideTouch: (() -> Unit)? = null
 
     val isShowing: Boolean get() = view != null
 
     /** Idempotent; false when the window manager refuses, i.e. the accessibility service was turned off. */
-    fun show(bounds: WindowBounds, content: @Composable () -> Unit): Boolean {
+    fun show(bounds: WindowBounds, touchable: Boolean, content: @Composable () -> Unit): Boolean {
         if (view != null) {
+            setTouchable(touchable)
             resize(bounds)
             return true
         }
 
         val layout = layoutParamsFor(bounds)
+        if (!touchable) layout.flags = layout.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         val owner = IslandOwners()
 
-        val root = IslandRoot(context).apply {
-            onOutsideTouch = { this@IslandWindow.onOutsideTouch?.invoke() }
+        val root = ComposeView(context).apply {
             // A hand-added window never signals its lifecycle, so tie disposal to the owner below.
-            composeView.setViewCompositionStrategy(
-                ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
-            )
-            composeView.setContent(content)
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent(content)
         }
 
-        // On the root, so the composition finds them by walking up from inside the frame.
         owner.attachTo(root)
 
         return try {
@@ -93,12 +86,30 @@ class IslandWindow(private val context: Context) {
         }
     }
 
+    /** An empty capsule lets every touch through, so the status bar can still be pulled down over it. */
+    fun setTouchable(touchable: Boolean) {
+        val layout = params ?: return
+        val target = view ?: return
+        val flags = if (touchable) {
+            layout.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        } else {
+            layout.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        }
+        if (flags == layout.flags) return
+        layout.flags = flags
+
+        try {
+            windowManager.updateViewLayout(target, layout)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "cannot change touch on a window that is gone", e)
+        }
+    }
+
     /** Safe to call when it is already gone. */
     fun hide() {
         val target = view ?: return
 
         // Destroyed first, so the composition cancels its effects while its window still exists.
-        target.onOutsideTouch = null
         owners?.detach()
 
         try {
@@ -126,10 +137,14 @@ class IslandWindow(private val context: Context) {
         // NOT_FOCUSABLE leaves keys and back to the app below; LAYOUT_* lets it sit level with the status bar.
         flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
 
         // No FLAG_SHOW_WHEN_LOCKED: z-order follows the type, and this type is already above the keyguard.
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // The system's own move animation trailed the capsule's and made it lurch on every resize.
+            setCanPlayMoveAnimation(false)
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             // Without this the window stops at the cutout the capsule is meant to hug.
@@ -160,27 +175,14 @@ data class WindowBounds(
     val x: Int,
     /** Distance from the top edge. The capsule is centred on the camera, not flush with the top. */
     val y: Int,
-)
-
-/** ACTION_OUTSIDE reaches no composable, so it is caught here; a wrapper because ComposeView is final. */
-private class IslandRoot(context: Context) : FrameLayout(context) {
-
-    val composeView = ComposeView(context)
-
-    var onOutsideTouch: (() -> Unit)? = null
-
-    init {
-        addView(
-            composeView,
-            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+) {
+    companion object {
+        /** The opened panel's window: taps outside the capsule land here and close it, not in the app. */
+        val FULL_SCREEN = WindowBounds(
+            width = WindowManager.LayoutParams.MATCH_PARENT,
+            height = WindowManager.LayoutParams.MATCH_PARENT,
+            x = 0,
+            y = 0,
         )
-    }
-
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.action == MotionEvent.ACTION_OUTSIDE) {
-            onOutsideTouch?.invoke()
-            return true
-        }
-        return super.dispatchTouchEvent(event)
     }
 }

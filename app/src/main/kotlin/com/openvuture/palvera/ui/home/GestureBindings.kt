@@ -22,6 +22,30 @@ fun GestureSettings.bindingFor(gesture: HomeGesture): GestureBinding = when (ges
     HomeGesture.ButtonHold -> buttonHold
     HomeGesture.ButtonSwipeVertical -> buttonSwipeVertical
     HomeGesture.ButtonSwipeHorizontal -> buttonSwipeHorizontal
+    HomeGesture.DoubleTapDragUp -> doubleTapDragUp
+    HomeGesture.DoubleTapDragDown -> doubleTapDragDown
+    HomeGesture.DoubleTapDragLeft -> doubleTapDragLeft
+    HomeGesture.DoubleTapDragRight -> doubleTapDragRight
+    HomeGesture.CornerTopLeft -> cornerTopLeft
+    HomeGesture.CornerTopRight -> cornerTopRight
+    HomeGesture.CornerBottomLeft -> cornerBottomLeft
+    HomeGesture.CornerBottomRight -> cornerBottomRight
+}
+
+/** The pointer loop only takes over a dragged second tap in these directions. */
+fun GestureSettings.boundHoldDrags(): Set<HomeGesture> = buildSet {
+    if (doubleTapDragUp.isBound) add(HomeGesture.DoubleTapDragUp)
+    if (doubleTapDragDown.isBound) add(HomeGesture.DoubleTapDragDown)
+    if (doubleTapDragLeft.isBound) add(HomeGesture.DoubleTapDragLeft)
+    if (doubleTapDragRight.isBound) add(HomeGesture.DoubleTapDragRight)
+}
+
+/** An unbound corner is not recognised, so its stroke stays an edge swipe or a swipe up or down. */
+fun GestureSettings.boundCorners(): Set<HomeGesture> = buildSet {
+    if (cornerTopLeft.isBound) add(HomeGesture.CornerTopLeft)
+    if (cornerTopRight.isBound) add(HomeGesture.CornerTopRight)
+    if (cornerBottomLeft.isBound) add(HomeGesture.CornerBottomLeft)
+    if (cornerBottomRight.isBound) add(HomeGesture.CornerBottomRight)
 }
 
 /** Only the upward swipe: a downward drag would move the drawer away from the finger. */
@@ -37,4 +61,3 @@ fun GestureSettings.cornerButtonConfig(): CornerButtonGestureConfig = CornerButt
     swipeHorizontal = buttonSwipeHorizontal.isBound,
 )
 
-private val GestureBinding.isBound: Boolean get() = action != GestureAction.None && isComplete
