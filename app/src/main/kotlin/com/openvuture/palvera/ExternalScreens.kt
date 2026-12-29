@@ -11,6 +11,9 @@ import com.openvuture.palvera.ui.Overlay
 import com.openvuture.palvera.ui.PalveraViewModel
 import com.openvuture.palvera.ui.settings.SettingsSection
 
+/** The public repository, linked from About and from the note after an update. */
+internal const val SOURCE_CODE_URL = "https://github.com/open-vuture/palvera"
+
 class ExternalScreens(
     private val activity: ComponentActivity,
     private val viewModel: () -> PalveraViewModel,

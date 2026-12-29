@@ -4,6 +4,8 @@ Palvera is installed from an APK (GitHub release, the website's download page, o
 installed by hand has no store behind it, so without a check its user never learns that a new
 version is out.
 
+The F-Droid build has none of this ([fdroid.md](fdroid.md)): F-Droid brings its updates.
+
 ## What it does
 
 - On every return to the home screen and when the first start or the note after an update

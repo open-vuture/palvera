@@ -641,6 +641,12 @@
     <string name="about_donate">Support</string>
     <string name="about_website">Website</string>
     <string name="settings_own_accent">Colour</string>
+    <string name="about_open_source">Open source</string>
+    <string name="about_license">License</string>
+    <string name="about_license_name" translatable="false">AGPL-3.0</string>
+    <string name="about_source_code">Source code</string>
+    <string name="about_source_code_host" translatable="false">GitHub</string>
+    <string name="about_copyright" translatable="false">Copyright (C) 2026 OpenVuture - Adrian Fredl (vredix418)</string>
     <string name="about_reset_title">Reset every setting?</string>
     <string name="about_reset_text">Home screens, widgets, fonts, gestures and the rest go back to how Palvera starts. Your wallpapers stay. Export first to keep a copy.</string>
     <string name="about_reset_confirm">Reset</string>

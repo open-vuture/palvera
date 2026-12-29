@@ -1,5 +1,6 @@
 package com.openvuture.palvera.ui
 
+import com.openvuture.palvera.BuildConfig
 import com.openvuture.palvera.data.UpdateCheckState
 import com.openvuture.palvera.launcher.update.InstallOutcome
 import com.openvuture.palvera.launcher.update.Release
@@ -36,6 +37,8 @@ class UpdateController(
     installOutcomes: Flow<InstallOutcome> = emptyFlow(),
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val latestRelease: suspend () -> Release? = ReleaseCheck::latest,
+    /** False where a store updates the app: nothing is asked and nothing offered, whatever the stored switch says. */
+    private val isOffered: Boolean = BuildConfig.HAS_UPDATE_CHECK,
 ) {
     private val _available = MutableStateFlow<String?>(null)
 
@@ -50,7 +53,7 @@ class UpdateController(
     private val _step = MutableStateFlow<UpdateStep>(UpdateStep.Offered)
     val step: StateFlow<UpdateStep> = _step.asStateFlow()
 
-    private val _isEnabled = MutableStateFlow(store.isEnabled)
+    private val _isEnabled = MutableStateFlow(isOffered && store.isEnabled)
     val isEnabled: StateFlow<Boolean> = _isEnabled.asStateFlow()
 
     private var checking = false
@@ -71,7 +74,7 @@ class UpdateController(
     }
 
     fun onHomeVisible() {
-        if (!store.isEnabled) return
+        if (!isEnabled.value) return
         publish(store.latestVersion)
         val sinceLastCheck = nowMs() - store.lastCheckMs
         // Updated since (Obtainium, by hand): the stored answer may name this very version, so ask again now.
@@ -138,6 +141,7 @@ class UpdateController(
     }
 
     fun setEnabled(enabled: Boolean) {
+        if (!isOffered) return
         store.isEnabled = enabled
         _isEnabled.value = enabled
         if (enabled) {
@@ -158,7 +162,7 @@ class UpdateController(
 
     private fun publish(latest: String?) {
         // A check still running when the switch went off lands here too.
-        if (!store.isEnabled) return
+        if (!isEnabled.value) return
         _newest.value = latest?.takeIf { ReleaseCheck.isNewer(it, installedVersion) }
         val offered = _newest.value?.takeIf { it != store.dismissedVersion }
         // A newer release found while the card still held the last one's APK starts over at Download.

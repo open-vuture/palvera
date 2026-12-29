@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.openvuture.palvera.data.GestureAction
 import com.openvuture.palvera.data.GestureBinding
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import com.openvuture.palvera.launcher.phone.PhoneControlProblem
 import com.openvuture.palvera.launcher.phone.PhoneSlider
@@ -17,6 +18,7 @@ import com.openvuture.palvera.R
 import com.openvuture.palvera.data.Favourites
 import com.openvuture.palvera.data.FirstStartStore
 import com.openvuture.palvera.data.UpdateCheckStore
+import com.openvuture.palvera.launcher.update.NoUpdatePackage
 import com.openvuture.palvera.launcher.update.UpdateInstallReceiver
 import com.openvuture.palvera.launcher.update.UpdateInstaller
 import com.openvuture.palvera.data.Settings
@@ -113,8 +115,8 @@ class PalveraViewModel(application: Application) : AndroidViewModel(application)
         store = UpdateCheckStore(application),
         scope = viewModelScope,
         installedVersion = BuildConfig.VERSION_NAME,
-        updatePackage = UpdateInstaller(application),
-        installOutcomes = UpdateInstallReceiver.installOutcomes,
+        updatePackage = if (BuildConfig.HAS_UPDATE_CHECK) UpdateInstaller(application) else NoUpdatePackage,
+        installOutcomes = if (BuildConfig.HAS_UPDATE_CHECK) UpdateInstallReceiver.installOutcomes else emptyFlow(),
     )
 
     val transfer = SettingsTransferController(

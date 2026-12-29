@@ -14,6 +14,14 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// -PpalveraUpdateSource=test asks the server in the local, untracked property palveraTestReleasesUrl (docs/update-check.md).
+val updateReleasesUrl = when (val source = providers.gradleProperty("palveraUpdateSource").getOrElse("github")) {
+    "github" -> "https://api.github.com/repos/open-vuture/palvera/releases/latest"
+    "test" -> providers.gradleProperty("palveraTestReleasesUrl").orNull
+        ?: error("palveraUpdateSource=test needs palveraTestReleasesUrl in ~/.gradle/gradle.properties")
+    else -> error("palveraUpdateSource must be github or test, not $source")
+}
+
 android {
     namespace = "com.openvuture.palvera"
     compileSdk = 36
@@ -23,18 +31,10 @@ android {
         // 26 is the floor for adaptive icons and app shortcuts, both of which a launcher needs.
         minSdk = 26
         targetSdk = 36
-        versionCode = 68
-        versionName = "0.6.2"
+        versionCode = 69
+        versionName = "0.6.3"
         // Each minor step from 0.6 on carries a flower name, A to Z (docs/releasing.md); blank for 0.5.
         buildConfigField("String", "RELEASE_NAME", "\"Azalea\"")
-        // -PpalveraUpdateSource=test asks the server in the local, untracked property palveraTestReleasesUrl (docs/update-check.md).
-        val updateReleasesUrl = when (val source = providers.gradleProperty("palveraUpdateSource").getOrElse("github")) {
-            "github" -> "https://api.github.com/repos/open-vuture/palvera/releases/latest"
-            "test" -> providers.gradleProperty("palveraTestReleasesUrl").orNull
-                ?: error("palveraUpdateSource=test needs palveraTestReleasesUrl in ~/.gradle/gradle.properties")
-            else -> error("palveraUpdateSource must be github or test, not $source")
-        }
-        buildConfigField("String", "UPDATE_RELEASES_URL", "\"$updateReleasesUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -50,12 +50,32 @@ android {
         }
     }
 
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            dimension = "store"
+            isDefault = true
+            buildConfigField("boolean", "HAS_UPDATE_CHECK", "true")
+            buildConfigField("String", "UPDATE_RELEASES_URL", "\"$updateReleasesUrl\"")
+            // findByName: F-Droid's server cuts the signingConfigs block out before it builds.
+            signingConfig = signingConfigs.findByName("release")
+        }
+        // F-Droid brings the updates and rebuilds this APK byte for byte (docs/fdroid.md): no update check, no installer.
+        create("fdroid") {
+            dimension = "store"
+            buildConfigField("boolean", "HAS_UPDATE_CHECK", "false")
+            buildConfigField("String", "UPDATE_RELEASES_URL", "\"\"")
+            // Signed here, unsigned on F-Droid's server, which has no key and compares the rest.
+            signingConfig = signingConfigs.findByName("release")?.takeIf { keystorePropertiesFile.exists() }
+        }
+    }
+
     buildTypes {
         release {
-            // Fail only when a release is actually built, so debug builds work without the key.
+            // Fail only when a GitHub release is actually built, so debug and F-Droid builds work without the key.
             if (!keystorePropertiesFile.exists()) {
                 gradle.taskGraph.whenReady {
-                    if (allTasks.any { it.name.contains("Release") }) {
+                    if (allTasks.any { it.name.contains("GithubRelease") }) {
                         throw GradleException(
                             "Missing $keystorePropertiesFile. A release APK signed with another " +
                                 "key would not upgrade an existing install.",
@@ -63,7 +83,8 @@ android {
                     }
                 }
             }
-            signingConfig = signingConfigs.getByName("release")
+            // The commit id differs between this repo and the public one and would break F-Droid's comparison.
+            vcsInfo.include = false
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -102,10 +123,18 @@ android {
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
     }
 
+    // The dependency list AGP signs into the APK is readable by Google alone; F-Droid refuses an APK that carries it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        // Never stripped: otherwise the APK depends on whether an NDK is installed.
+        jniLibs.keepDebugSymbols += "**/*.so"
     }
 }
 

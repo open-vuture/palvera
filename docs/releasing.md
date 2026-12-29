@@ -71,7 +71,25 @@ GitHub's releases, and the app's update note links to that changelog page
 
 Each release adds one row to `release-repo/DOWNLOADS.md`, newest on top, with a card picture
 rendered by `assets/dev/readme/downloads.cjs` (run from `release-repo/`, entry added to its
-`RELEASES`). The link names the asset the release uploads: `palvera-<version>.apk`.
+`RELEASES`). The link names the asset the release uploads: `palvera-<version>.apk`. The release also carries
+`palvera-<version>-fdroid.reference`, the APK F-Droid compares its own build with ([fdroid.md](fdroid.md)).
+
+For F-Droid each release also gets `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`,
+at most 500 characters, committed before the tag ([fdroid.md](fdroid.md)).
+
+## Two APKs, one signature
+
+Decided by the user on 2026-12-29: anyone can switch between the GitHub and the F-Droid version in
+both directions and keep the settings. Therefore, for every release:
+
+- Both APKs come from the same tag, carry the same key, version and `versionCode`, and are attached
+  to the same GitHub release, the F-Droid one as `-fdroid.reference` so that people see one APK.
+- Before anything goes public, the tag is rebuilt in F-Droid's own build image and has to match the
+  F-Droid APK byte for byte. The publishing step refuses a release that has not passed.
+- A public tag never moves and a published APK is never replaced. A mistake gets a new version.
+- The signing key and the application id never change.
+
+How it works and what keeps the build reproducible: [fdroid.md](fdroid.md).
 
 ## What a release build hides
 
@@ -84,12 +102,12 @@ the Pixel and needs `Log.d` and `Log.i`. Log messages therefore stay readable in
 Comments never reach the APK. Keep secrets such as API keys out of the app entirely: anything
 inside the APK can be extracted.
 
-The R8 mapping for a release sits in `app/build/outputs/mapping/release/mapping.txt` and is
+The R8 mapping for a release sits in `app/build/outputs/mapping/githubRelease/mapping.txt` and is
 needed to read a stack trace from that build.
 
 ## Licence of the public repo
 
-Until the source is published, the public repo carries `release-repo/LICENSE`: free to use, no
-redistribution, no modification, name and logo reserved. `tools/publish-release.sh` copies it to
-the repo root. After the beta the source is planned to go public under GPL-3.0 (the private repo's
-`LICENSE`), with the name and logo still reserved.
+Palvera is licensed under AGPL-3.0-only with the additional terms in `ADDITIONAL-TERMS.md` (name and
+logo stay reserved), decided on 2026-12-29. It applies from the first release after 0.6.2; the
+releases up to 0.6.2 went out under the terms of use they carry.
+`LICENSE`, `ADDITIONAL-TERMS.md` and `NOTICE` go into the public repo with every release.

@@ -91,6 +91,16 @@ On a tablet your pictures get more room, and everything works the same way as on
 
 Your bug reports and wishes decide what we work on next. Send them through the [feedback form](https://openvuture.com/en/projects/palvera/feedback/).
 
+<br>
+
+## License
+
+Palvera is free software under the [AGPL-3.0](LICENSE) with [additional terms](ADDITIONAL-TERMS.md) for the name and logo.
+
+Copyright (C) 2026 OpenVuture - Adrian Fredl (vredix418)
+
+<br>
+
 Want to find out more about Palvera? Visit the website with the button below.
 
 <br>

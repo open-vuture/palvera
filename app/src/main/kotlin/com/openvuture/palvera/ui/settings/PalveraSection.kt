@@ -52,7 +52,7 @@ fun LazyListScope.palveraSection(context: SettingsContext) {
             about.newerVersion?.let { newer ->
                 NavigationRow(stringResource(R.string.about_update_available), value = newer, onClick = about.onShowUpdate)
             }
-            FeatureRow(
+            if (about.hasUpdateCheck) FeatureRow(
                 title = stringResource(R.string.about_update_check),
                 explanation = listOf(
                     stringResource(R.string.about_update_check_explain_what),
@@ -131,6 +131,27 @@ fun LazyListScope.palveraSection(context: SettingsContext) {
             }
         }
     }
+
+    item {
+        SettingsGroup(title = stringResource(R.string.about_open_source), icon = SettingsIcons.Github) {
+            NavigationRow(
+                title = stringResource(R.string.about_license),
+                value = stringResource(R.string.about_license_name),
+                onClick = about.onOpenLicense,
+            )
+            NavigationRow(
+                title = stringResource(R.string.about_source_code),
+                value = stringResource(R.string.about_source_code_host),
+                onClick = about.onOpenSourceCode,
+            )
+            Text(
+                text = stringResource(R.string.about_copyright),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(Palvera.space.lg),
+            )
+        }
+    }
 }
 
 @Composable
@@ -174,7 +195,11 @@ class AboutSetup(
     val onReset: () -> Unit,
     val onDonate: () -> Unit,
     val onOpenWebsite: () -> Unit,
+    val onOpenLicense: () -> Unit,
+    val onOpenSourceCode: () -> Unit,
     val onStartOnboarding: () -> Unit,
+    /** False where a store brings the updates. */
+    val hasUpdateCheck: Boolean,
     val isUpdateCheckOn: Boolean,
     val onUpdateCheck: (Boolean) -> Unit,
     /** Newer than the installed version, or null; its row opens the update card. */

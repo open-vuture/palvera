@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: ./tools/package-apk.sh [--debug]  (release default; needs .secrets/release.properties)
+# Usage: ./tools/package-apk.sh [--debug]  (release default; needs .secrets/release.properties; also packs the F-Droid APK)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -20,11 +20,11 @@ version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
 application_id=$(grep -oP 'applicationId = "\K[^"]+' app/build.gradle.kts)
 
 if [[ "$variant" == "release" ]]; then
-  ./gradlew --quiet assembleRelease
-  source_apk=app/build/outputs/apk/release/app-release.apk
+  ./gradlew --quiet assembleGithubRelease assembleFdroidRelease
+  source_apk=app/build/outputs/apk/github/release/app-github-release.apk
 else
-  ./gradlew --quiet assembleDebug
-  source_apk=app/build/outputs/apk/debug/app-debug.apk
+  ./gradlew --quiet assembleGithubDebug
+  source_apk=app/build/outputs/apk/github/debug/app-github-debug.apk
   application_id="${application_id}.debug"
 fi
 
@@ -38,6 +38,13 @@ target="dist/palvera-${version}-${suffix}.apk"
 cp "$source_apk" "$target"
 # The update check reads this beside the APK where the release server publishes no digest of its own.
 (cd dist && sha256sum "$(basename "$target")" > "$(basename "$target").sha256")
+
+# The F-Droid build, signed with the same key: F-Droid rebuilds it and publishes this very file (docs/fdroid.md).
+if [[ "$suffix" == "release" ]]; then
+  fdroid_target="dist/palvera-${version}-fdroid.apk"
+  cp app/build/outputs/apk/fdroid/release/app-fdroid-release.apk "$fdroid_target"
+  echo "$fdroid_target"
+fi
 
 echo "$target"
 echo "  size:    $(du -h "$target" | cut -f1)"

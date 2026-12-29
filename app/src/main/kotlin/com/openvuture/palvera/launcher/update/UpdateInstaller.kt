@@ -26,6 +26,13 @@ interface UpdatePackage {
     fun clear()
 }
 
+/** For a build whose store brings the updates: nothing to fetch, nothing to install. */
+object NoUpdatePackage : UpdatePackage {
+    override suspend fun download(release: Release, onProgress: (Int) -> Unit): File? = null
+    override suspend fun install(apk: File): Boolean = false
+    override fun clear() = Unit
+}
+
 /** Fetches the release APK into the cache and installs it through a [PackageInstaller] session. */
 class UpdateInstaller(context: Context) : UpdatePackage {
 

@@ -19,7 +19,7 @@ Phone reports 411dp wide at 420dpi, tablet 1280dp at 320dpi. Same wallpaper on b
 default, so the set reads as one launcher rather than a collection.
 
 ```sh
-adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s <serial> install -r app/build/outputs/apk/github/debug/app-github-debug.apk
 adb -s <serial> shell cmd package set-home-activity \
   com.openvuture.palvera.debug/com.openvuture.palvera.HomeActivity
 adb -s <serial> exec-out screencap -p > docs/img/<name>.png
@@ -106,7 +106,7 @@ Pixel Launcher, which looks close enough to a working launcher to slip past a qu
 adb -s <serial> shell dumpsys window | grep -m1 mCurrentFocus    # must name palvera
 ```
 
-**`connectedDebugAndroidTest` uninstalls the app** and takes the placed icons with it. Run the
+**`connectedGithubDebugAndroidTest` uninstalls the app** and takes the placed icons with it. Run the
 instrumented tests before capturing, not between shots.
 
 **The emulator's floating IME toolbar lands in the screenshot** whenever the soft keyboard has

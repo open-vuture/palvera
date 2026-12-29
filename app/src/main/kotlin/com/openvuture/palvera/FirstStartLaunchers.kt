@@ -122,7 +122,7 @@ class FirstStartLaunchers(
         onClose = { flow.closeUpdateNote() },
         // The note stays open behind the page; only its X leads on to the support note.
         onWhatsNew = { onOpenPage(CHANGELOG_URL) },
-        onGithub = { onOpenPage(GITHUB_URL) },
+        onGithub = { onOpenPage(SOURCE_CODE_URL) },
         onSupportClose = { flow.closeSupportNote(facts()) },
         onSupport = {
             flow.closeSupportNote(facts())
@@ -203,7 +203,6 @@ class FirstStartLaunchers(
     private companion object {
         const val TAG = "FirstStart"
         const val CHANGELOG_URL = "https://openvuture.com/en/projects/palvera/changelog/"
-        const val GITHUB_URL = "https://github.com/open-vuture/palvera"
         const val SHOP_URL = "https://openvuture.com/en/shop/"
     }
 }

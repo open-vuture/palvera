@@ -48,6 +48,13 @@ class ReleaseCheckTest {
     }
 
     @Test
+    fun `the F-Droid build beside it is never offered`() {
+        val fdroid = ReleaseAsset("palvera-0.7.0-fdroid.apk", "https://github.com/f.apk", null)
+        val github = ReleaseAsset("palvera-0.7.0.apk", "https://github.com/a.apk", null)
+        assertEquals(github, ReleaseCheck.pickApk("0.7.0", listOf(fdroid, github)))
+    }
+
+    @Test
     fun `no APK and plain http are not picked`() {
         assertNull(ReleaseCheck.pickApk("0.7.0", listOf(ReleaseAsset("notes.txt", "https://github.com/a/notes.txt", null))))
         assertNull(ReleaseCheck.pickApk("0.7.0", listOf(ReleaseAsset("palvera-0.7.0.apk", "http://github.com/a.apk", null))))

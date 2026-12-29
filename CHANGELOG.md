@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.3] Azalea - 2026-12-30
+
+Palvera is now free software, and gets ready for F-Droid.
+
+### Added
+
+- Settings, About shows the license, a link to the source code and the copyright line.
+- A build for F-Droid. It leaves out Palvera's own update check, because F-Droid brings the updates.
+  Once Palvera is listed there, you can move between the two versions and keep your settings.
+
+### Changed
+
+- Palvera is licensed under AGPL-3.0: you may use, study, share and change it, and whoever passes on
+  a changed version shares its source code too. The Palvera and OpenVuture names and logos stay
+  reserved.
+
 ## [0.6.2] Azalea - 2026-12-20
 
 Gestures can now run your phone, your wallpaper changes in many new ways, and the app list

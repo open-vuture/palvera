@@ -1,0 +1,5 @@
+Palvera is now free software under AGPL-3.0.
+
+- Settings, About shows the license, a link to the source code and the copyright line.
+- This is the first build made for F-Droid. It has no update check of its own, because F-Droid brings the updates.
+- You can move between this version and the one from GitHub and keep your settings.

@@ -1,0 +1,18 @@
+Palvera is an Android launcher built with a focus on aesthetics. It is minimal, worked out down to the small details, and looks good on any screen. Your pictures lead, and everything else on the home screen follows them.
+
+<b>Your wallpaper comes first</b>
+Palvera finds the subject of your wallpaper and lays it over your widgets. This happens on your phone, nothing is uploaded. Portrait and landscape each have their own wallpaper, slideshow and home screen.
+
+<b>Pick a wallpaper by colour</b>
+Your pictures lie in a fanned deck, sorted from white through the rainbow to black. Live wallpapers work too.
+
+<b>Big, clear widgets</b>
+Clock, weather, agenda, timer, next alarm, battery and countdown, each shown as one large number. Drag a widget, and anything in its way swaps places with it. Each wallpaper remembers its own layout.
+
+<b>Every app one tap away</b>
+There is no icon grid and no dock. Tap the corner button and your pinned apps open next to it.
+
+<b>Network use</b>
+Only the weather widget goes online: it asks Open-Meteo for the city you typed. There are no ads, no accounts and no tracking.
+
+Palvera is in beta, so you may run into bugs. Reports are welcome on GitHub.

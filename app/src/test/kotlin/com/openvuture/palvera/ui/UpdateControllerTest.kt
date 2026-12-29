@@ -54,7 +54,7 @@ class UpdateControllerTest {
     private val apk = FakePackage()
     private val outcomes = MutableSharedFlow<InstallOutcome>(extraBufferCapacity = 1)
 
-    private fun controller(installed: String = "0.6.1") = UpdateController(
+    private fun controller(installed: String = "0.6.1", isOffered: Boolean = true) = UpdateController(
         store = state,
         scope = CoroutineScope(Dispatchers.Unconfined),
         installedVersion = installed,
@@ -62,7 +62,18 @@ class UpdateControllerTest {
         installOutcomes = outcomes,
         nowMs = { now },
         latestRelease = { asked++; answer?.let { Release(it, "https://example.org/palvera-$it.apk", "a".repeat(64)) } },
+        isOffered = isOffered,
     )
+
+    @Test
+    fun `a store build never asks, not even when switched on`() {
+        val update = controller(isOffered = false)
+        update.onHomeVisible()
+        update.setEnabled(true)
+        assertEquals(0, asked)
+        assertFalse(update.isEnabled.value)
+        assertNull(update.available.value)
+    }
 
     @Test
     fun `a newer release is announced`() {

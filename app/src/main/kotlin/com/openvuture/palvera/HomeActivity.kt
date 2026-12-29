@@ -647,7 +647,10 @@ class HomeActivity : ComponentActivity() {
                                         onReset = viewModel.transfer::reset,
                                         onDonate = { externalScreens.openWebPage(DONATE_URL) },
                                         onOpenWebsite = { externalScreens.openWebPage(OPENVUTURE_URL) },
+                                        onOpenLicense = { externalScreens.openWebPage(LICENSE_URL) },
+                                        onOpenSourceCode = { externalScreens.openWebPage(SOURCE_CODE_URL) },
                                         onStartOnboarding = firstStartLaunchers::startAgain,
+                                        hasUpdateCheck = BuildConfig.HAS_UPDATE_CHECK,
                                         isUpdateCheckOn = isUpdateCheckOn,
                                         onUpdateCheck = viewModel.update::setEnabled,
                                         newerVersion = newestVersion,
@@ -839,34 +842,36 @@ class HomeActivity : ComponentActivity() {
                         tour = firstStartLaunchers.tour,
                         update = remember { firstStartLaunchers.updateNote(externalScreens::openWebPage, DONATE_URL) },
                     )
-                    // Only on the bare home screen: never over the first start, settings or the drawer.
-                    val newerVersion by viewModel.update.available.collectAsStateWithLifecycle()
-                    val updateStep by viewModel.update.step.collectAsStateWithLifecycle()
-                    // Collected only while started: Android blocks an install dialog opened from the background.
-                    val installConfirmation by UpdateInstallReceiver.confirmation.collectAsStateWithLifecycle()
-                    LaunchedEffect(installConfirmation) {
-                        if (installConfirmation != null) UpdateInstallReceiver.takeConfirmation()?.let(::startActivity)
-                    }
-                    newerVersion?.takeIf { firstStart == FirstStartScreen.None && overlay == Overlay.None }?.let { version ->
-                        val isDownloading = updateStep is UpdateStep.Downloading
-                        BackHandler(onBack = if (isDownloading) viewModel.update::cancelDownload else viewModel.update::later)
-                        UpdateAvailableNote(
-                            versionName = version,
-                            step = updateStep,
-                            canDownload = viewModel.update.canDownload,
-                            onLater = viewModel.update::later,
-                            onCancel = viewModel.update::cancelDownload,
-                            onDownload = viewModel.update::download,
-                            onInstall = {
-                                // Left unanswered, Android's dialog waits in the background; Install brings it back.
-                                val waiting = UpdateInstallReceiver.lastConfirmation
-                                if (updateStep is UpdateStep.Installing && waiting != null) startActivity(waiting) else viewModel.update.install()
-                            },
-                            onOpenPage = {
-                                viewModel.update.later()
-                                externalScreens.openWebPage(DOWNLOAD_URL)
-                            },
-                        )
+                    if (BuildConfig.HAS_UPDATE_CHECK) {
+                        // Only on the bare home screen: never over the first start, settings or the drawer.
+                        val newerVersion by viewModel.update.available.collectAsStateWithLifecycle()
+                        val updateStep by viewModel.update.step.collectAsStateWithLifecycle()
+                        // Collected only while started: Android blocks an install dialog opened from the background.
+                        val installConfirmation by UpdateInstallReceiver.confirmation.collectAsStateWithLifecycle()
+                        LaunchedEffect(installConfirmation) {
+                            if (installConfirmation != null) UpdateInstallReceiver.takeConfirmation()?.let(::startActivity)
+                        }
+                        newerVersion?.takeIf { firstStart == FirstStartScreen.None && overlay == Overlay.None }?.let { version ->
+                            val isDownloading = updateStep is UpdateStep.Downloading
+                            BackHandler(onBack = if (isDownloading) viewModel.update::cancelDownload else viewModel.update::later)
+                            UpdateAvailableNote(
+                                versionName = version,
+                                step = updateStep,
+                                canDownload = viewModel.update.canDownload,
+                                onLater = viewModel.update::later,
+                                onCancel = viewModel.update::cancelDownload,
+                                onDownload = viewModel.update::download,
+                                onInstall = {
+                                    // Left unanswered, Android's dialog waits in the background; Install brings it back.
+                                    val waiting = UpdateInstallReceiver.lastConfirmation
+                                    if (updateStep is UpdateStep.Installing && waiting != null) startActivity(waiting) else viewModel.update.install()
+                                },
+                                onOpenPage = {
+                                    viewModel.update.later()
+                                    externalScreens.openWebPage(DOWNLOAD_URL)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -887,6 +892,7 @@ class HomeActivity : ComponentActivity() {
 
         private const val DONATE_URL = "https://ko-fi.com/openvuture"
         private const val OPENVUTURE_URL = "https://openvuture.com/en/"
+        private const val LICENSE_URL = "$SOURCE_CODE_URL/blob/main/LICENSE"
         private const val DOWNLOAD_URL = "https://openvuture.com/en/projects/palvera/download/"
     }
 }
