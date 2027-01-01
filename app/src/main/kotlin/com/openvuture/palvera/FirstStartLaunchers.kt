@@ -122,7 +122,6 @@ class FirstStartLaunchers(
         onClose = { flow.closeUpdateNote() },
         // The note stays open behind the page; only its X leads on to the support note.
         onWhatsNew = { onOpenPage(CHANGELOG_URL) },
-        onGithub = { onOpenPage(SOURCE_CODE_URL) },
         onSupportClose = { flow.closeSupportNote(facts()) },
         onSupport = {
             flow.closeSupportNote(facts())
@@ -131,6 +130,10 @@ class FirstStartLaunchers(
         onShop = {
             flow.closeSupportNote(facts())
             onOpenPage(SHOP_URL)
+        },
+        onChat = {
+            flow.closeSupportNote(facts())
+            onOpenPage(CHAT_URL)
         },
         onNetworkNotNow = { flow.closeNetworkNote() },
         onNetworkSettings = {

@@ -2,24 +2,25 @@ package com.openvuture.palvera.launcher
 
 import android.app.SearchManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import com.openvuture.palvera.data.WebSearchEngine
 
-/** Default respects the system web search handler; named engines build a URL instead. */
 object WebSearch {
 
-    fun intentFor(query: String, engine: WebSearchEngine): Intent {
-        val template = engine.urlTemplate
+    /** Only the Google app usually handles [Intent.ACTION_WEB_SEARCH]; without it a browser takes over. */
+    private val withoutSystemSearch = WebSearchEngine.DuckDuckGo
 
-        return if (template == null) {
-            Intent(Intent.ACTION_WEB_SEARCH).apply {
-                putExtra(SearchManager.QUERY, query)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        } else {
-            Intent(Intent.ACTION_VIEW, Uri.parse(template + Uri.encode(query))).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        }
+    fun hasSystemSearch(packages: PackageManager): Boolean =
+        packages.resolveActivity(Intent(Intent.ACTION_WEB_SEARCH), PackageManager.MATCH_DEFAULT_ONLY) != null
+
+    fun intentFor(query: String, engine: WebSearchEngine, hasSystemSearch: Boolean): Intent {
+        val template = engine.urlTemplate
+            ?: withoutSystemSearch.urlTemplate.takeUnless { hasSystemSearch }
+            ?: return Intent(Intent.ACTION_WEB_SEARCH)
+                .putExtra(SearchManager.QUERY, query)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return Intent(Intent.ACTION_VIEW, Uri.parse(template + Uri.encode(query)))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }

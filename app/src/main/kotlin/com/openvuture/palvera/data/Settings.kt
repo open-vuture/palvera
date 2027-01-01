@@ -183,7 +183,6 @@ data class SearchSettings(
 )
 
 enum class WebSearchEngine(@StringRes val labelRes: Int, val urlTemplate: String?) {
-    /** Hands the query to whatever the system considers the web search handler. */
     Default(R.string.search_engine_default, null),
     DuckDuckGo(R.string.search_engine_duckduckgo, "https://duckduckgo.com/?q="),
     Google(R.string.search_engine_google, "https://www.google.com/search?q="),

@@ -24,6 +24,14 @@ Thanks in advance to everyone supporting the project, and have fun with your alm
 
 <br>
 
+## Come and chat with us
+
+Palvera has its own room in the OpenVuture space on Matrix. Talk about Palvera, hear about new releases, share your ideas and show us your home screen. You can join with any Matrix account.
+
+<p align="center"><a href="https://matrix.to/#/#social:matrix.openvuture.com"><img src="assets/chat.png" alt="Join the chat" height="48"></a></p>
+
+<br>
+
 ## Your wallpaper comes first
 
 Palvera finds the subject of your wallpaper and lays it over your widgets. This happens on your phone, nothing is uploaded.
@@ -97,7 +105,7 @@ Your bug reports and wishes decide what we work on next. Send them through the [
 
 Palvera is free software under the [AGPL-3.0](LICENSE) with [additional terms](ADDITIONAL-TERMS.md) for the name and logo.
 
-Copyright (C) 2026 OpenVuture - Adrian Fredl (vredix418)
+Copyright (C) 2026-2027 OpenVuture - Adrian Fredl (vredix418)
 
 <br>
 

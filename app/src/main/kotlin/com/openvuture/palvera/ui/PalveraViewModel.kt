@@ -268,7 +268,11 @@ class PalveraViewModel(application: Application) : AndroidViewModel(application)
             is SearchResult.App -> launch(result.app)
             is SearchResult.Contact -> startIntent(contacts.open(result), "contact", R.string.search_cannot_open_contact)
             is SearchResult.WebSearch -> startIntent(
-                WebSearch.intentFor(result.query, uiState.value.settings.search.webSearchEngine),
+                WebSearch.intentFor(
+                    result.query,
+                    uiState.value.settings.search.webSearchEngine,
+                    WebSearch.hasSystemSearch(getApplication<Application>().packageManager),
+                ),
                 "web search",
                 R.string.search_cannot_open_web_search,
             )

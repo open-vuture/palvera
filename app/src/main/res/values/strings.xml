@@ -640,13 +640,15 @@
     <string name="about_made_by">Palvera is made by OpenVuture with love.\nFree and completely without ads.\nYour support could keep this and other projects going.</string>
     <string name="about_donate">Support</string>
     <string name="about_website">Website</string>
+    <string name="common_join_chat">Join the chat</string>
+    <string name="about_chat_host" translatable="false">Matrix</string>
     <string name="settings_own_accent">Colour</string>
     <string name="about_open_source">Open source</string>
     <string name="about_license">License</string>
     <string name="about_license_name" translatable="false">AGPL-3.0</string>
     <string name="about_source_code">Source code</string>
     <string name="about_source_code_host" translatable="false">GitHub</string>
-    <string name="about_copyright" translatable="false">Copyright (C) 2026 OpenVuture - Adrian Fredl (vredix418)</string>
+    <string name="about_copyright" translatable="false">Copyright (C) 2026-2027 OpenVuture - Adrian Fredl (vredix418)</string>
     <string name="about_reset_title">Reset every setting?</string>
     <string name="about_reset_text">Home screens, widgets, fonts, gestures and the rest go back to how Palvera starts. Your wallpapers stay. Export first to keep a copy.</string>
     <string name="about_reset_confirm">Reset</string>
@@ -732,12 +734,10 @@
     <string name="update_note_version">Version %1$s is here.</string>
     <string name="update_note_thanks">Thanks for using Palvera!</string>
     <string name="update_note_whats_new">What\'s new</string>
-    <string name="update_note_star_ask">If you like Palvera, please give us a star on GitHub.</string>
-    <string name="update_note_github">GitHub</string>
     <string name="support_note_title">Palvera is built for the people</string>
-    <string name="support_note_free">We are building Palvera completely free and without any ads.</string>
-    <string name="support_note_only_with_you">That is only possible if you support us on Ko-fi or in our shop.</string>
-    <string name="support_note_why">We hope you understand why we promote ourselves here.</string>
+    <string name="support_note_free">Palvera is free and has no ads. That only works if you support us on Ko-fi or in our shop.</string>
+    <string name="support_note_chat">Ideas or questions? Come and chat with us on Matrix.</string>
+    <string name="support_note_open_chat">Chat</string>
     <string name="support_note_support">Support</string>
     <string name="support_note_shop">Shop</string>
     <plurals name="support_note_close_in">

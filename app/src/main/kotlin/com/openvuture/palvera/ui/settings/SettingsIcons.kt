@@ -20,6 +20,8 @@ internal object SettingsIcons {
         line("Changelog", "M15,2 H6 a2,2 0 0 0 -2,2 v16 a2,2 0 0 0 2,2 h12 a2,2 0 0 0 2,-2 V7 Z", "M14,2 v4 a2,2 0 0 0 2,2 h4",
             "M10,9 H8", "M16,13 H8", "M16,17 H8")
     }
+    /** Lucide's message-circle: the chat room. */
+    val Chat by lazy { line("Chat", "M2.992,16.342 a2,2 0 0 1 0.094,1.167 l-1.065,3.29 a1,1 0 0 0 1.236,1.168 l3.413,-0.998 a2,2 0 0 1 1.099,0.092 a10,10 0 1 0 -4.777,-4.719") }
     /** Lucide's shopping-bag: the shop. */
     val Shop by lazy { line("Shop", "M6,2 L3,6 v14 a2,2 0 0 0 2,2 h14 a2,2 0 0 0 2,-2 V6 l-3,-4 Z", "M3,6 h18", "M16,10 a4,4 0 0 1 -8,0") }
     /** Lucide's github: the project's page there. */

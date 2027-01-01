@@ -34,8 +34,6 @@ fun TextInputDialog(
     var value by rememberSaveable(initialValue) { mutableStateOf(initialValue) }
     val focusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-
     PopoutDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -50,6 +48,8 @@ fun TextInputDialog(
                         .fillMaxWidth()
                         .focusRequester(focusRequester),
                 )
+                // Inside the dialog's own composition: outside, it can run before the field exists and crash.
+                LaunchedEffect(Unit) { focusRequester.requestFocus() }
                 supportingText?.let {
                     Text(
                         text = it,

@@ -15,4 +15,4 @@ There is no icon grid and no dock. Tap the corner button and your pinned apps op
 <b>Network use</b>
 Only the weather widget goes online: it asks Open-Meteo for the city you typed. There are no ads, no accounts and no tracking.
 
-Palvera is in beta, so you may run into bugs. Reports are welcome on GitHub.
+Palvera is in beta, so you may run into bugs. Reports are welcome on GitHub, and there is a chat room on Matrix: #palvera:matrix.openvuture.com

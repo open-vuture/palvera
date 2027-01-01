@@ -51,20 +51,20 @@ A tap on the lit corner button counts as Next. Skip tour and Done end the first 
 
 ## Update note
 
-"Palvera got an update" with the version, a thank-you and a line asking for a star on GitHub.
-A square X in the card's top corner closes it; below the text stand GitHub (the project's page,
-where the star is given) and What's new (page icon, the changelog page on openvuture.com) side by
-side in equal halves. When the
-labels do not fit (a large font), they stack at full width, the main one on top (`EqualCells` in
-`ui/components/Popout.kt`).
-Any of them records the version as seen.
+"Palvera got an update" with the version and a thank-you. One button: What's new (page icon, the
+changelog page on openvuture.com), which leaves the card open behind the page. A square X in the
+card's top corner leads on to the support note; the version counts as seen once that one is closed.
+Nothing else is asked here: support and the chat have the next card (user, 2027-01-01).
 
 ## Support note
 
-However the update note closes, "Palvera is built for the people" follows: Palvera is free and
-without ads, only possible with support on Ko-fi or in the shop. Shop (the OpenVuture shop) and
-Support (coffee cup, Ko-fi) stand side by side. The X counts ten seconds down before it closes
-the card; the buttons work at once.
+When the update note closes, "Palvera is built for the people" follows: Palvera is free and without
+ads, only possible with support on Ko-fi or in the shop, and there is a chat. Join the chat (speech
+bubble, Palvera's Matrix room, `CHAT_URL`) leads, large and in the accent; Shop (the OpenVuture
+shop) and Support (coffee cup, Ko-fi) stand side by side under it in the ink colour. On a phone held
+sideways all three share one row. When the labels do not fit, they stack at full width (`EqualCells`
+in `ui/components/Popout.kt`). The X counts ten seconds down before it closes the card; the buttons
+work at once.
 
 ## Network note
 

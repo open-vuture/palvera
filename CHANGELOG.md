@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.4] Azalea - 2027-01-01
+
+Palvera now has a chat, and three bugs from the F-Droid review are fixed. Thank you to the tester
+who found them.
+
+### Added
+
+- Palvera has a chat on Matrix. Come by, ask questions, share your ideas and show us your home
+  screen. You find it in Settings, About and on the support card after an update.
+
+### Changed
+
+- The card after an update is shorter and only links to what's new.
+- The support card has larger, clearer buttons for the chat, the shop and Ko-fi.
+
+### Fixed
+
+- Palvera no longer crashes when dark mode switches while you rename an app or edit its tags.
+- The agenda leaves out calendars you have switched off and events you have declined.
+- Web search works without the Google app: if nothing on the phone handles it, DuckDuckGo opens in
+  your browser.
+
 ## [0.6.3] Azalea - 2026-12-30
 
 Palvera is now free software, and gets ready for F-Droid.

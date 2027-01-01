@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,32 +14,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.openvuture.palvera.R
-import com.openvuture.palvera.ui.menu.MenuIcons
 import com.openvuture.palvera.ui.settings.SettingsColors
-import com.openvuture.palvera.ui.theme.GridMetrics
 import com.openvuture.palvera.ui.theme.Palvera
-import com.openvuture.palvera.ui.theme.SwitchColors
 
 /** One frame for every popout; slots are named like AlertDialog's so dialogs move over by name. */
 @Composable
@@ -67,6 +58,13 @@ fun PopoutDialog(
     }
 }
 
+/** A phone held sideways: no height for title, list and buttons stacked; tablets have it. */
+@Composable
+fun isLowScreen(): Boolean {
+    val configuration = LocalConfiguration.current
+    return configuration.screenHeightDp < LOW_SCREEN_HEIGHT_DP && configuration.screenWidthDp > configuration.screenHeightDp
+}
+
 /** The popout frame without its own window, for cards in the launcher's own layer. */
 @Composable
 fun PopoutCard(
@@ -79,13 +77,13 @@ fun PopoutCard(
     titleEnd: (@Composable () -> Unit)? = null,
     titleStyle: TextStyle = MaterialTheme.typography.titleLarge,
     aside: (@Composable () -> Unit)? = null,
+    /** The action that leads, on a full line over the others; beside them on a low screen. */
+    leadButton: (@Composable () -> Unit)? = null,
     /** A dialog on a phone held sideways: [text] beside the rest instead of under it. */
     sideBySideWhenLow: Boolean = false,
 ) {
-    val configuration = LocalConfiguration.current
-    val maxHeight = configuration.screenHeightDp.dp * MAX_HEIGHT_SHARE
-    // Sideways a phone has no height for title, list and buttons stacked; tablets do.
-    val low = configuration.screenHeightDp < LOW_SCREEN_HEIGHT_DP && configuration.screenWidthDp > configuration.screenHeightDp
+    val maxHeight = LocalConfiguration.current.screenHeightDp.dp * MAX_HEIGHT_SHARE
+    val low = isLowScreen()
     if (sideBySideWhenLow && low) {
         SideBySideCard(title, text, confirmButton, dismissButton, aside, titleStyle, maxHeight)
         return
@@ -96,8 +94,8 @@ fun PopoutCard(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = modifier
-                // Capped, or a sideways phone's cutout-shifted dialog ran off the screen.
-                .widthIn(max = MAX_WIDTH)
+                // Capped for a sideways cutout; three buttons in one row need the wide card.
+                .widthIn(max = if (low && leadButton != null) WIDE_MAX_WIDTH else MAX_WIDTH)
                 .fillMaxWidth()
                 .padding(horizontal = Palvera.space.lg)
                 .heightIn(max = maxHeight),
@@ -116,9 +114,17 @@ fun PopoutCard(
                 Box(modifier = Modifier.weight(1f, fill = false)) {
                     ProvideTextStyle(MaterialTheme.typography.bodyLarge) { text() }
                 }
-                EqualCells(stackWhenTight = true) {
-                    dismissButton?.invoke()
-                    confirmButton()
+                if (leadButton == null || low) {
+                    EqualCells(stackWhenTight = true, mainIsFirst = leadButton != null) {
+                        leadButton?.invoke()
+                        dismissButton?.invoke()
+                        confirmButton()
+                    }
+                } else {
+                    LeadOverPair(leadButton) {
+                        dismissButton?.invoke()
+                        confirmButton()
+                    }
                 }
             }
         }
@@ -176,66 +182,21 @@ private fun SideBySideCard(
     }
 }
 
-/** The popout's main action: the accent fill. */
+/** [lead] on a full line, then the pair, with the same gap between the rows as inside the pair. */
 @Composable
-fun PopoutButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.small,
-        modifier = modifier.heightIn(min = GridMetrics.controlHeight),
-        contentPadding = buttonPadding(icon),
-    ) { ButtonLabel(label, icon) }
-}
-
-/** Turn on is always the accent; Turn off always red with a cross, so its meaning shows before it is read. */
-@Composable
-fun PopoutSwitchButton(isOn: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    if (!isOn) {
-        PopoutButton(stringResource(R.string.common_turn_on), onClick, modifier)
-        return
+private fun LeadOverPair(lead: @Composable () -> Unit, pair: @Composable () -> Unit) {
+    // Without this, each button's invisible touch padding would double the gap; touches still reach 48dp.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        Column(verticalArrangement = Arrangement.spacedBy(Palvera.space.sm)) {
+            EqualCells(content = lead)
+            EqualCells(stackWhenTight = true, content = pair)
+        }
     }
-    Button(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.small,
-        colors = ButtonDefaults.buttonColors(containerColor = SwitchColors.turnOff, contentColor = SwitchColors.onTurnOff),
-        modifier = modifier.heightIn(min = GridMetrics.controlHeight),
-        contentPadding = buttonPadding(MenuIcons.Close),
-    ) { ButtonLabel(stringResource(R.string.common_turn_off), MenuIcons.Close) }
-}
-
-/** Cancel and every other action that is not the main one: a well, never a bare word. */
-@Composable
-fun PopoutSecondaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.small,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        modifier = modifier.heightIn(min = GridMetrics.controlHeight),
-        contentPadding = buttonPadding(icon),
-    ) { ButtonLabel(label, icon) }
-}
-
-/** An icon takes room from the label; less side padding keeps two such buttons side by side on a narrow phone. */
-private fun buttonPadding(icon: ImageVector?) =
-    if (icon == null) ButtonDefaults.ContentPadding else ButtonDefaults.ButtonWithIconContentPadding
-
-@Composable
-private fun ButtonLabel(label: String, icon: ImageVector?) {
-    if (icon != null) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(BUTTON_ICON_SIZE))
-        Spacer(Modifier.width(Palvera.space.sm))
-    }
-    Text(label)
 }
 
 /** Its children side by side in equal widths across the whole row; none means no row. */
 @Composable
-private fun EqualCells(stackWhenTight: Boolean = false, content: @Composable () -> Unit) {
+private fun EqualCells(stackWhenTight: Boolean = false, mainIsFirst: Boolean = false, content: @Composable () -> Unit) {
     val gapDp = Palvera.space.sm
     Layout(content = content, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
         if (measurables.isEmpty()) return@Layout layout(0, 0) {}
@@ -244,7 +205,7 @@ private fun EqualCells(stackWhenTight: Boolean = false, content: @Composable () 
         // A label that would wrap in its cell: the buttons stack at full width, the main one on top.
         if (stackWhenTight && measurables.any { it.maxIntrinsicWidth(Constraints.Infinity) > cell }) {
             val full = constraints.copy(minWidth = constraints.maxWidth, minHeight = 0)
-            val stacked = measurables.reversed().map { it.measure(full) }
+            val stacked = (if (mainIsFirst) measurables else measurables.reversed()).map { it.measure(full) }
             val height = stacked.sumOf { it.height } + gap * (stacked.size - 1)
             return@Layout layout(constraints.maxWidth, height) {
                 var y = 0
@@ -261,8 +222,6 @@ private fun EqualCells(stackWhenTight: Boolean = false, content: @Composable () 
         }
     }
 }
-
-private val BUTTON_ICON_SIZE = 18.dp
 
 /** About a phone held upright: wider, a row of choices only stretches the eye's way across. */
 private val MAX_WIDTH = 560.dp

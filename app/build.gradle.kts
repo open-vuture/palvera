@@ -31,8 +31,8 @@ android {
         // 26 is the floor for adaptive icons and app shortcuts, both of which a launcher needs.
         minSdk = 26
         targetSdk = 36
-        versionCode = 69
-        versionName = "0.6.3"
+        versionCode = 71
+        versionName = "0.6.4"
         // Each minor step from 0.6 on carries a flower name, A to Z (docs/releasing.md); blank for 0.5.
         buildConfigField("String", "RELEASE_NAME", "\"Azalea\"")
 

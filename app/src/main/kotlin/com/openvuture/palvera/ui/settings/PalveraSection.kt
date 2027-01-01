@@ -129,6 +129,11 @@ fun LazyListScope.palveraSection(context: SettingsContext) {
                     SupportButton(stringResource(R.string.about_website), about.onOpenWebsite, Modifier.weight(1f))
                 }
             }
+            NavigationRow(
+                title = stringResource(R.string.common_join_chat),
+                value = stringResource(R.string.about_chat_host),
+                onClick = about.onOpenChat,
+            )
         }
     }
 
@@ -195,6 +200,7 @@ class AboutSetup(
     val onReset: () -> Unit,
     val onDonate: () -> Unit,
     val onOpenWebsite: () -> Unit,
+    val onOpenChat: () -> Unit,
     val onOpenLicense: () -> Unit,
     val onOpenSourceCode: () -> Unit,
     val onStartOnboarding: () -> Unit,

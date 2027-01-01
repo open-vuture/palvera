@@ -37,9 +37,12 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.openvuture.palvera.R
+import com.openvuture.palvera.ui.components.PopoutBrightButton
 import com.openvuture.palvera.ui.components.PopoutButton
 import com.openvuture.palvera.ui.components.PopoutCard
+import com.openvuture.palvera.ui.components.PopoutLeadButton
 import com.openvuture.palvera.ui.components.PopoutSecondaryButton
+import com.openvuture.palvera.ui.components.isLowScreen
 import com.openvuture.palvera.ui.theme.Palvera
 import com.openvuture.palvera.ui.theme.GridMetrics
 import androidx.compose.ui.semantics.Role
@@ -50,15 +53,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.vector.ImageVector
 
-/** A card's two actions: the quiet one first, the main one in the accent. */
+/** A card's actions: the quiet one first, the main one in the accent. With a lead, that one takes the accent. */
 class CardActions(
-    val secondaryLabel: String,
+    val secondaryLabel: String?,
     val onSecondary: () -> Unit,
     val mainLabel: String,
     val onMain: () -> Unit,
     val secondaryIcon: ImageVector? = null,
     val mainIcon: ImageVector? = null,
+    val lead: LeadAction? = null,
 )
+
+/** [shortLabel] is for a low screen, where all buttons share one row. */
+class LeadAction(val label: String, val shortLabel: String, val icon: ImageVector, val onClick: () -> Unit)
 
 /** The home screen is dimmed behind the card, and everything under it takes no touch. */
 @Composable
@@ -69,7 +76,7 @@ fun FirstStartCard(
     titleEnd: (@Composable () -> Unit)? = null,
     /** What the card lets the user pick, under its sentences. */
     options: (@Composable () -> Unit)? = null,
-    /** An X in the card's top corner, for a card whose two buttons are both ways onward. */
+    /** An X in the card's top corner, for a card whose buttons are all ways onward. */
     onClose: (() -> Unit)? = null,
     /** The X counts these seconds down before it closes. */
     closeLockedSeconds: Int = 0,
@@ -103,8 +110,25 @@ fun FirstStartCard(
                     Box(Modifier.verticalScroll(rememberScrollState())) { options() }
                 }
             },
-            dismissButton = { PopoutSecondaryButton(actions.secondaryLabel, actions.onSecondary, icon = actions.secondaryIcon) },
-            confirmButton = { PopoutButton(actions.mainLabel, actions.onMain, icon = actions.mainIcon) },
+            dismissButton = actions.secondaryLabel?.let { label ->
+                {
+                    if (actions.lead == null) {
+                        PopoutSecondaryButton(label, actions.onSecondary, icon = actions.secondaryIcon)
+                    } else {
+                        PopoutBrightButton(label, actions.onSecondary, actions.secondaryIcon)
+                    }
+                }
+            },
+            confirmButton = {
+                if (actions.lead == null) {
+                    PopoutButton(actions.mainLabel, actions.onMain, icon = actions.mainIcon)
+                } else {
+                    PopoutBrightButton(actions.mainLabel, actions.onMain, actions.mainIcon)
+                }
+            },
+            leadButton = actions.lead?.let { lead ->
+                { PopoutLeadButton(if (isLowScreen()) lead.shortLabel else lead.label, lead.onClick, lead.icon) }
+            },
             sideBySideWhenLow = options != null,
         )
     }

@@ -1,0 +1,6 @@
+Palvera now has a chat on Matrix. You find it in Settings, About.
+
+- Shorter card after an update, clearer buttons on the support card.
+- Fixed a crash when dark mode switches while you rename an app or edit its tags.
+- The agenda leaves out hidden calendars and declined events.
+- Web search works without the Google app and opens DuckDuckGo in your browser.

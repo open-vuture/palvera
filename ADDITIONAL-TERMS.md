@@ -1,6 +1,6 @@
 # Additional terms
 
-Copyright (C) 2026 OpenVuture - Adrian Fredl (vredix418)
+Copyright (C) 2026-2027 OpenVuture - Adrian Fredl (vredix418)
 
 This project is licensed under the GNU Affero General Public License, version 3 only
 ([LICENSE](LICENSE)). The following terms are added under section 7 of that licence:

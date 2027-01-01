@@ -647,6 +647,7 @@ class HomeActivity : ComponentActivity() {
                                         onReset = viewModel.transfer::reset,
                                         onDonate = { externalScreens.openWebPage(DONATE_URL) },
                                         onOpenWebsite = { externalScreens.openWebPage(OPENVUTURE_URL) },
+                                        onOpenChat = { externalScreens.openWebPage(CHAT_URL) },
                                         onOpenLicense = { externalScreens.openWebPage(LICENSE_URL) },
                                         onOpenSourceCode = { externalScreens.openWebPage(SOURCE_CODE_URL) },
                                         onStartOnboarding = firstStartLaunchers::startAgain,

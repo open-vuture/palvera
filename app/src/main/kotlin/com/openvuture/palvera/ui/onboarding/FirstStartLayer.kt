@@ -8,10 +8,10 @@ class UpdateNoteActions(
     val versionName: String,
     val onClose: () -> Unit,
     val onWhatsNew: () -> Unit,
-    val onGithub: () -> Unit,
     val onSupportClose: () -> Unit,
     val onSupport: () -> Unit,
     val onShop: () -> Unit,
+    val onChat: () -> Unit,
     val onNetworkNotNow: () -> Unit,
     val onNetworkSettings: () -> Unit,
 )
@@ -33,8 +33,8 @@ fun FirstStartLayer(
         FirstStartScreen.None -> Unit
         is FirstStartScreen.Setup -> FirstStartSetup(screen, setup)
         is FirstStartScreen.Tour -> FirstStartTour(screen.step, scene, tour)
-        FirstStartScreen.UpdateNote -> UpdateNote(update.versionName, update.onClose, update.onWhatsNew, update.onGithub)
-        FirstStartScreen.SupportNote -> SupportNote(update.onSupportClose, update.onSupport, update.onShop)
+        FirstStartScreen.UpdateNote -> UpdateNote(update.versionName, update.onClose, update.onWhatsNew)
+        FirstStartScreen.SupportNote -> SupportNote(update.onSupportClose, update.onSupport, update.onShop, update.onChat)
         FirstStartScreen.NetworkNote -> NetworkNote(update.onNetworkNotNow, update.onNetworkSettings)
     }
 }

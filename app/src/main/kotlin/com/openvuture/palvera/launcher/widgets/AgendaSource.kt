@@ -36,7 +36,7 @@ class AgendaSource(private val context: Context) {
             CalendarContract.Instances.ALL_DAY,
         )
         return try {
-            context.contentResolver.query(uri, columns, null, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { cursor ->
+            context.contentResolver.query(uri, columns, SHOWN_AND_NOT_DECLINED, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { cursor ->
                 val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
                 val untitled = context.getString(R.string.widget_agenda_untitled)
                 buildList {
@@ -68,5 +68,11 @@ class AgendaSource(private val context: Context) {
         const val DAY_MS = 24 * 60 * 60 * 1000L
         const val DAYS_AHEAD = 7
         const val LIMIT = 3
+
+        /** An event without attendees may carry no answer at all, and SQL drops NULL from a bare `!=`. */
+        const val SHOWN_AND_NOT_DECLINED =
+            "${CalendarContract.Instances.VISIBLE} = 1 AND " +
+                "(${CalendarContract.Instances.SELF_ATTENDEE_STATUS} IS NULL OR " +
+                "${CalendarContract.Instances.SELF_ATTENDEE_STATUS} != ${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED})"
     }
 }
